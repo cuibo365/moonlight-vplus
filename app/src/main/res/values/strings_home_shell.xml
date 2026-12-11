@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bottom navigation -->
+    <string name="home_shell_tab_devices">Devices</string>
+    <string name="home_shell_tab_network">Network</string>
+    <string name="home_shell_tab_settings">Settings</string>
+
+    <!-- Devices tab -->
+    <string name="home_shell_devices_title">Controllable devices</string>
+    <string name="home_shell_devices_subtitle">Devices on the same network appear here automatically</string>
+    <string name="home_shell_devices_empty_title">No devices yet</string>
+    <string name="home_shell_devices_empty_body">Install the easy-remote client on your PC, then join the same network. The device will show up here.</string>
+    <string name="home_shell_devices_add">Add device</string>
+    <string name="home_shell_devices_sign_out">Switch network</string>
+    <string name="home_shell_devices_switching">Disconnecting…</string>
+    <string name="home_shell_devices_all">All devices</string>
+    <string name="home_devices_online_count">Online devices: %1$d</string>
+    <string name="home_devices_count_both">%1$d online · %2$d offline</string>
+    <string name="home_devices_online">Online</string>
+    <string name="home_devices_offline">Offline</string>
+    <string name="home_devices_link_direct">Direct</string>
+    <string name="home_devices_link_relay">Relay</string>
+    <string name="home_devices_via">via %1$s</string>
+    <string name="home_devices_latency">%1$s ms</string>
+    <string name="home_devices_cached_hint">Network is not running — showing remembered devices</string>
+    <string name="home_devices_cached_banner">Network is not running. These devices come from this phone\'s records.</string>
+    <string name="home_devices_not_running_title">Network is not running</string>
+    <string name="home_devices_not_running_body">No tunnel is up yet, so the other nodes cannot be listed.</string>
+    <string name="home_devices_not_running_action">Go to network debug</string>
+
+    <!-- All devices -->
+    <string name="home_devices_all_title">All devices</string>
+    <string name="home_devices_all_subtitle">%1$d in total, including this device and excluding public servers</string>
+    <string name="home_devices_all_subtitle_empty">The network is not running, so there is nothing to list</string>
+    <string name="home_devices_all_empty">No other devices yet</string>
+    <string name="home_devices_self_badge">This device</string>
+    <string name="home_devices_info_title">Connection</string>
+    <string name="home_devices_info_mode">Mode</string>
+    <string name="home_devices_info_mode_direct">Direct (decentralized)</string>
+    <string name="home_devices_info_node">Shared node</string>
+    <string name="home_devices_info_self_ip">Local virtual IP</string>
+
+    <!-- Device detail -->
+    <string name="home_device_detail_back">Back</string>
+    <string name="home_device_detail_section_device">Device</string>
+    <string name="home_device_detail_section_link">Link</string>
+    <string name="home_device_detail_label_name">Name</string>
+    <string name="home_device_detail_label_platform">Platform</string>
+    <string name="home_device_detail_label_version">EasyTier version</string>
+    <string name="home_device_detail_label_peer_id">Peer ID</string>
+    <string name="home_device_detail_label_route">Route</string>
+    <string name="home_device_detail_label_protocol">Protocol</string>
+    <string name="home_device_detail_label_latency">Latency</string>
+    <string name="home_device_detail_platform_pc">PC</string>
+    <string name="home_device_detail_platform_phone">Phone</string>
+    <string name="home_device_detail_action_pair">Pair</string>
+    <string name="home_device_detail_action_stream">Open desktop</string>
+    <string name="home_device_detail_hint">Once paired, you can jump straight into this PC\'s desktop.</string>
+    <string name="home_device_detail_unreachable">Cannot reach this device: Sunshine may not be running, or its ports are blocked.</string>
+    <string name="home_device_detail_pair_ok">Paired</string>
+    <string name="home_device_detail_pair_already">This device is already paired</string>
+    <string name="home_device_detail_pair_in_progress">The PC is handling another pairing request</string>
+    <string name="home_device_detail_pair_failed">Pairing failed</string>
+    <string name="home_device_detail_pair_creds_rejected">The PC refused the Sunshine account. Check the Web UI account on the PC and try again.</string>
+    <string name="home_device_detail_pair_no_pending">The PC never registered this pairing request. Check that the easy-remote service is running there and that the Sunshine version is set correctly.</string>
+    <string name="home_device_detail_pair_pin_rejected">The PC did not accept this PIN (wrong code, or the session expired). Please try again.</string>
+    <string name="home_device_detail_pair_timeout">Pairing timed out. Please retry; if it keeps happening, clear the old pending pairing in Sunshine\'s web UI on the PC.</string>
+    <string name="home_device_detail_stream_not_paired">Not paired yet, or the PC exposes no apps</string>
+    <string name="home_device_detail_pin_title">Enter this PIN on the PC</string>
+    <string name="home_device_detail_pin_body">Open Sunshine on the PC and type the PIN above to finish pairing.</string>
+    <string name="home_device_detail_pin_hide">Hide</string>
+    <string name="home_device_detail_offline_hint">This device is offline — pairing and streaming need a live route.</string>
+    <string name="home_device_detail_delete">Delete device</string>
+    <string name="home_device_detail_delete_title">Delete device</string>
+    <string name="home_device_detail_delete_body">This clears the pairing record saved on this device plus the cached entry. The next connection has to be paired again.</string>
+    <string name="home_device_detail_delete_confirm">Delete</string>
+    <string name="home_device_detail_delete_cancel">Cancel</string>
+    <string name="home_device_detail_delete_failed">Could not remove the device. Please try again.</string>
+
+    <!-- Network debug tab -->
+    <string name="home_shell_network_title">Network debug</string>
+    <string name="home_shell_network_subtitle">Mesh status, link quality and diagnostics</string>
+    <string name="home_shell_network_status_disconnected">Not connected</string>
+    <string name="home_shell_network_status_body">The virtual network is not running. Configure the rendezvous server and credentials to start it.</string>
+    <string name="home_shell_network_configure">Configure</string>
+    <string name="home_shell_network_section_local">Local node</string>
+    <string name="home_shell_network_label_virtual_ip">Virtual IP</string>
+    <string name="home_shell_network_label_network">Network</string>
+    <string name="home_shell_network_label_mtu">MTU</string>
+    <string name="home_shell_network_section_diagnostics">Diagnostics</string>
+    <string name="home_shell_network_label_nat">NAT type</string>
+    <string name="home_shell_network_label_punch">Hole punching</string>
+    <string name="home_shell_network_label_relay">Data relay</string>
+    <string name="home_shell_network_unknown">—</string>
+
+    <!-- Sign-in -->
+    <string name="home_login_title">Connect to your PC</string>
+    <string name="home_login_subtitle">Enter the details of one network. Devices that join it will see each other.</string>
+    <string name="home_login_field_device">Device name</string>
+    <string name="home_login_field_device_hint">The name other devices see. Anything you like.</string>
+    <string name="home_login_field_device_placeholder">e.g. Living room PC</string>
+    <string name="home_login_field_node">Shared node</string>
+    <string name="home_login_field_node_hint">Rendezvous address. Must match on every client.</string>
+    <string name="home_login_field_node_placeholder">e.g. tcp://1.2.3.4:11010</string>
+    <string name="home_login_field_name">User name (network name)</string>
+    <string name="home_login_field_name_hint">Must match on every client.</string>
+    <string name="home_login_field_secret">Password (network secret)</string>
+    <string name="home_login_field_secret_hint">The password is the network credential — use a strong one.</string>
+    <string name="home_login_field_ip">Virtual IP</string>
+    <string name="home_login_field_ip_hint">Same subnet on every device, but each device needs its own address.</string>
+    <string name="home_login_field_ip_placeholder">e.g. 10.126.126.5</string>
+    <string name="home_login_password_show">Show</string>
+    <string name="home_login_password_hide">Hide</string>
+    <string name="home_login_action_connect">Connect</string>
+    <string name="home_login_action_connecting">Connecting…</string>
+    <string name="home_login_error_device_missing">Enter a device name</string>
+    <string name="home_login_error_device_too_long">The device name is limited to 32 characters</string>
+    <string name="home_login_error_node_missing">Enter the shared node address</string>
+    <string name="home_login_error_node_scheme">The address needs a protocol, e.g. tcp://1.2.3.4:11010</string>
+    <string name="home_login_error_name_missing">Enter the user name (network name)</string>
+    <string name="home_login_error_secret_missing">Enter the password (network secret)</string>
+    <string name="home_login_error_ip_invalid">Enter a valid IPv4 address, e.g. 10.126.126.5</string>
+    <string name="home_login_vpn_denied">VPN permission was not granted, so the network is not running. Retry from the network tab.</string>
+    <string name="home_login_save_failed">Could not save the configuration. Please try again.</string>
+    <string name="home_login_footer">Every device uses the same network name and secret, and a different virtual IP.</string>
+</resources>

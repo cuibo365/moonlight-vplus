@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 底部导航 -->
+    <string name="home_shell_tab_devices">可控设备</string>
+    <string name="home_shell_tab_network">网络调试</string>
+    <string name="home_shell_tab_settings">控制端设置</string>
+
+    <!-- 我的设备 -->
+    <string name="home_shell_devices_title">可控设备</string>
+    <string name="home_shell_devices_subtitle">同一网络内的设备会自动出现在这里</string>
+    <string name="home_shell_devices_empty_title">还没有设备</string>
+    <string name="home_shell_devices_empty_body">在电脑上安装 easy-remote 客户端，加入同一网络后，设备会自动出现在这里。</string>
+    <string name="home_shell_devices_add">添加设备</string>
+    <string name="home_shell_devices_sign_out">切换网络</string>
+    <string name="home_shell_devices_switching">正在断开…</string>
+    <string name="home_shell_devices_all">全部设备</string>
+    <string name="home_devices_online_count">在线设备 %1$d</string>
+    <string name="home_devices_count_both">在线 %1$d · 离线 %2$d</string>
+    <string name="home_devices_online">在线</string>
+    <string name="home_devices_offline">离线</string>
+    <string name="home_devices_link_direct">直连</string>
+    <string name="home_devices_link_relay">中继</string>
+    <string name="home_devices_via">经 %1$s</string>
+    <string name="home_devices_latency">%1$s ms</string>
+    <string name="home_devices_cached_hint">网络未启动，以下为上次见过的设备</string>
+    <string name="home_devices_cached_banner">网络未启动，以下设备来自本机记录。</string>
+    <string name="home_devices_not_running_title">网络未启动</string>
+    <string name="home_devices_not_running_body">虚拟网络没有运行，暂时看不到网络内的其他节点。</string>
+    <string name="home_devices_not_running_action">去网络调试</string>
+
+    <!-- 全部设备 -->
+    <string name="home_devices_all_title">全部设备</string>
+    <string name="home_devices_all_subtitle">共 %1$d 台（含本机，不含公共节点）</string>
+    <string name="home_devices_all_subtitle_empty">网络未启动，没有设备可显示</string>
+    <string name="home_devices_all_empty">还没有其他设备</string>
+    <string name="home_devices_self_badge">本机</string>
+    <string name="home_devices_info_title">连接信息</string>
+    <string name="home_devices_info_mode">模式</string>
+    <string name="home_devices_info_mode_direct">直连（去中心化）</string>
+    <string name="home_devices_info_node">共享节点</string>
+    <string name="home_devices_info_self_ip">本机虚拟 IP</string>
+
+    <!-- 设备详情 -->
+    <string name="home_device_detail_back">返回</string>
+    <string name="home_device_detail_section_device">设备信息</string>
+    <string name="home_device_detail_section_link">链路信息</string>
+    <string name="home_device_detail_label_name">名称</string>
+    <string name="home_device_detail_label_platform">平台</string>
+    <string name="home_device_detail_label_version">EasyTier 版本</string>
+    <string name="home_device_detail_label_peer_id">Peer ID</string>
+    <string name="home_device_detail_label_route">路由</string>
+    <string name="home_device_detail_label_protocol">协议</string>
+    <string name="home_device_detail_label_latency">延迟</string>
+    <string name="home_device_detail_platform_pc">电脑</string>
+    <string name="home_device_detail_platform_phone">手机</string>
+    <string name="home_device_detail_action_pair">配对</string>
+    <string name="home_device_detail_action_stream">进入桌面</string>
+    <string name="home_device_detail_hint">配对后即可直接进入这台电脑的桌面。</string>
+    <string name="home_device_detail_unreachable">连不上这台设备：可能没有运行 Sunshine，或端口被拦截。</string>
+    <string name="home_device_detail_pair_ok">配对成功</string>
+    <string name="home_device_detail_pair_already">这台设备已经配对过了</string>
+    <string name="home_device_detail_pair_in_progress">电脑正在处理另一次配对请求</string>
+    <string name="home_device_detail_pair_failed">配对失败</string>
+    <string name="home_device_detail_pair_creds_rejected">电脑拒绝了 Sunshine 账号密码，请核对 PC 上的 Web 账号后重试。</string>
+    <string name="home_device_detail_pair_no_pending">电脑没有收到这次配对请求，请确认 PC 上的 easy-remote 服务在运行、Sunshine 版本设置正确。</string>
+    <string name="home_device_detail_pair_pin_rejected">电脑没有接受这个配对码（PIN 不正确或会话已过期），请重试。</string>
+    <string name="home_device_detail_pair_timeout">配对超时，请重试；若一直超时，可在 PC 的 Sunshine 管理台清掉旧的待配对记录。</string>
+    <string name="home_device_detail_stream_not_paired">还没配对，或电脑端没有可用的应用</string>
+    <string name="home_device_detail_pin_title">在电脑上输入 PIN</string>
+    <string name="home_device_detail_pin_body">打开电脑上的 Sunshine 界面，输入上面的 PIN 完成配对。</string>
+    <string name="home_device_detail_pin_hide">隐藏</string>
+    <string name="home_device_detail_offline_hint">设备当前离线，无法配对或串流。</string>
+    <string name="home_device_detail_delete">删除设备</string>
+    <string name="home_device_detail_delete_title">删除设备</string>
+    <string name="home_device_detail_delete_body">将清除本机保存的这台设备的配对记录与缓存条目，下次连接需要重新配对。</string>
+    <string name="home_device_detail_delete_confirm">删除</string>
+    <string name="home_device_detail_delete_cancel">取消</string>
+    <string name="home_device_detail_delete_failed">删除失败，请重试。</string>
+
+    <!-- 网络调试 -->
+    <string name="home_shell_network_title">网络调试</string>
+    <string name="home_shell_network_subtitle">组网状态、链路质量与诊断工具</string>
+    <string name="home_shell_network_status_disconnected">未连接</string>
+    <string name="home_shell_network_status_body">虚拟网络未运行。配置会合点地址与网络凭证后即可启动。</string>
+    <string name="home_shell_network_configure">去配置</string>
+    <string name="home_shell_network_section_local">本机节点</string>
+    <string name="home_shell_network_label_virtual_ip">虚拟 IP</string>
+    <string name="home_shell_network_label_network">网络名</string>
+    <string name="home_shell_network_label_mtu">MTU</string>
+    <string name="home_shell_network_section_diagnostics">诊断</string>
+    <string name="home_shell_network_label_nat">NAT 类型</string>
+    <string name="home_shell_network_label_punch">打洞</string>
+    <string name="home_shell_network_label_relay">数据中继</string>
+    <string name="home_shell_network_unknown">—</string>
+
+    <!-- 登录 -->
+    <string name="home_login_title">连接到你的电脑</string>
+    <string name="home_login_subtitle">填写同一个网络的信息，加入该网络的设备会互相出现。</string>
+    <string name="home_login_field_device">设备名</string>
+    <string name="home_login_field_device_hint">其他设备看到的名字，可以随便取。</string>
+    <string name="home_login_field_device_placeholder">例如：客厅电脑</string>
+    <string name="home_login_field_node">共享节点</string>
+    <string name="home_login_field_node_hint">会合点地址，各客户端需保持一致。</string>
+    <string name="home_login_field_node_placeholder">例如 tcp://1.2.3.4:11010</string>
+    <string name="home_login_field_name">用户名（网络名）</string>
+    <string name="home_login_field_name_hint">各客户端之间必须保持一致。</string>
+    <string name="home_login_field_secret">密码（网络密钥）</string>
+    <string name="home_login_field_secret_hint">密码即入网凭证，请使用强密码。</string>
+    <string name="home_login_field_ip">虚拟 IP</string>
+    <string name="home_login_field_ip_hint">各设备需在同一网段且互不相同。</string>
+    <string name="home_login_field_ip_placeholder">例如 10.126.126.5</string>
+    <string name="home_login_password_show">显示</string>
+    <string name="home_login_password_hide">隐藏</string>
+    <string name="home_login_action_connect">连接</string>
+    <string name="home_login_action_connecting">连接中…</string>
+    <string name="home_login_error_device_missing">请填写设备名</string>
+    <string name="home_login_error_device_too_long">设备名最多 32 个字符</string>
+    <string name="home_login_error_node_missing">请填写共享节点地址</string>
+    <string name="home_login_error_node_scheme">节点地址要含协议，例如 tcp://1.2.3.4:11010</string>
+    <string name="home_login_error_name_missing">请填写用户名（网络名）</string>
+    <string name="home_login_error_secret_missing">请填写密码（网络密钥）</string>
+    <string name="home_login_error_ip_invalid">虚拟 IP 请填合法的 IPv4 地址，例如 10.126.126.5</string>
+    <string name="home_login_vpn_denied">未授权 VPN，网络未启动。可在「网络调试」里重新连接。</string>
+    <string name="home_login_save_failed">配置保存失败，请重试。</string>
+    <string name="home_login_footer">所有设备使用同一个网络名与密钥，虚拟 IP 各自不同。</string>
+</resources>

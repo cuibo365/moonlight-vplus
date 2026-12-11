@@ -1131,7 +1131,9 @@ class EasyTierController(
         }
 
         private const val TAG = "EasyTierController"
-        private const val EASYTIER_PREFS = "easytier_preferences"
-        private const val KEY_TOML_CONFIG = "toml_config_string"
+        // Internal rather than private: the new home shell's sign-in screen writes the same
+        // document through EasyTierTomlCodec and must not carry its own copy of these names.
+        internal const val EASYTIER_PREFS = "easytier_preferences"
+        internal const val KEY_TOML_CONFIG = "toml_config_string"
     }
 }

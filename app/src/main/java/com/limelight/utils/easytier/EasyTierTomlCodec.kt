@@ -1,6 +1,10 @@
 package com.limelight.utils.easytier
 
+/** Name this node announces to the mesh. Was hard-coded; now editable from the sign-in screen. */
+internal const val EASYTIER_DEFAULT_HOSTNAME = "moonlight-V+"
+
 internal data class EasyTierConfigUiState(
+        val hostname: String = EASYTIER_DEFAULT_HOSTNAME,
         val networkName: String = "",
         val networkSecret: String = "",
         val ipv4: String = "",
@@ -37,6 +41,7 @@ internal object EasyTierTomlCodec {
         val isEncryptionEnabled = extractValue(toml, "enable_encryption", "true").toBoolean()
 
         return EasyTierConfigUiState(
+                hostname = extractValue(toml, "hostname", EASYTIER_DEFAULT_HOSTNAME),
                 networkName = extractValue(toml, "network_name", ""),
                 networkSecret = extractValue(toml, "network_secret", ""),
                 ipv4 = ipv4,
@@ -60,7 +65,7 @@ internal object EasyTierTomlCodec {
 
     fun build(config: EasyTierConfigUiState): String {
         val sb = StringBuilder()
-        appendTomlString(sb, "hostname", "moonlight-V+")
+        appendTomlString(sb, "hostname", config.hostname.ifBlank { EASYTIER_DEFAULT_HOSTNAME })
         appendTomlString(sb, "instance_name", "Default")
         sb.append("dhcp = false\n")
         appendTomlString(sb, "ipv4", "${config.ipv4.ifBlank { DEFAULT_IPV4 }}/24", writeEmpty = true)

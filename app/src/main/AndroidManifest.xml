@@ -216,7 +216,41 @@
 
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
-            <!-- Keep one stable launcher component for phones, TVs, and shortcuts. -->
+            <!--
+                No launcher filter any more: the entry point moved to .home.HomeShellActivity.
+                PcView stays declared and exported so the legacy paths that still resolve to it
+                (activity aliases, shortcut trampoline, Settings' "back to PC list") keep working
+                instead of crashing; it is just no longer reachable from the home screen.
+            -->
+        </activity>
+
+        <!--
+            Reworked home screen: sign-in + bottom navigation (controllable devices / network
+            debug). This is now THE launcher entry for phones, TVs and multi-window; PcView lost
+            its filters and is only kept for the legacy components that still target it.
+
+            exported=true is required for a launcher activity (the home screen starts it from
+            another process). The splash theme is the same one PcView used, so cold start still
+            shows the brand icon instead of a white flash — installSplashScreen() is called at the
+            top of onCreate to hand the window over to AppTheme.
+        -->
+        <activity
+            android:name=".home.HomeShellActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:resizeableActivity="true"
+            android:banner="@drawable/atv_banner"
+            android:icon="@mipmap/ic_launcher_saba"
+            android:roundIcon="@mipmap/ic_launcher_saba"
+            android:label="@string/app_label"
+            android:theme="@style/Theme.App.Starting"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection">
+
+            <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
+            <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
+            <!-- One launcher component for phones, TVs, DeX and shortcuts. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
