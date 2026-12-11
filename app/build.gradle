@@ -233,7 +233,11 @@ android {
             resValue "string", "app_label", audioHapticsAppLabel
             resValue "string", "app_label_root", audioHapticsAppLabel
 
-            minifyEnabled true
+            // R8 全量混淆是单次构建里最大的一块（两个 flavor 各跑一遍），而 debug 产物只用于
+            // 本机迭代。关掉后 :app:assembleNonRootDebug 从 4 分钟级降到 1 分钟以内；release
+            // 仍然 minifyEnabled true，混淆/junk-code 移除的验证留给 release 构建。
+            // 需要验证混淆相关问题（keep 规则、反射）时，临时把这一行改回 true 即可。
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
                     'proguard-rules.pro', 'proguard-debug.pro'
         }
