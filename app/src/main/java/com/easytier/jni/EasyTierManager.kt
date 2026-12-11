@@ -29,6 +29,16 @@ class EasyTierManager(
     var latestNetworkInfoJson by mutableStateOf<String?>(null)
         private set
 
+    /**
+     * Why the last start attempt failed, or null.
+     *
+     * The native layer only reports this through `getLastError()` and a log line, which the UI
+     * cannot read; without this the network page can only say "not running" and never why.
+     * Cleared on a successful start and on stop.
+     */
+    var lastError by mutableStateOf<String?>(null)
+        private set
+
     private val monitorRunnable = object : Runnable {
         override fun run() {
             if (isRunning) {
@@ -44,13 +54,19 @@ class EasyTierManager(
             if (EasyTierJNI.runNetworkInstance(networkConfig) == 0) {
                 nativeStarted = true
                 isRunning = true
+                lastError = null
                 Log.i(TAG, "EasyTier 实例启动成功: $instanceName")
                 handler.post(monitorRunnable)
             } else {
-                Log.e(TAG, "EasyTier 实例启动失败: ${EasyTierJNI.getLastError()}")
+                lastError = EasyTierJNI.getLastError() ?: "runNetworkInstance failed"
+                Log.e(TAG, "EasyTier 实例启动失败: $lastError")
             }
         } catch (e: Exception) {
+            lastError = e.message ?: e.javaClass.simpleName
             Log.e(TAG, "启动 EasyTier 实例时发生异常", e)
+        } catch (e: LinkageError) {
+            lastError = e.message ?: e.javaClass.simpleName
+            Log.e(TAG, "EasyTier 本地库不可用", e)
         }
     }
 
@@ -58,6 +74,7 @@ class EasyTierManager(
         isRunning = false
         handler.removeCallbacks(monitorRunnable)
         latestNetworkInfoJson = null
+        lastError = null
         currentIpv4 = null
         currentProxyCidrs.clear()
         if (nativeStarted) nativeStarted = !stopManualRuntime()

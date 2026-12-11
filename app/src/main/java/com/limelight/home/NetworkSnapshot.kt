@@ -315,18 +315,33 @@ internal object NetworkSnapshotParser {
     /**
      * Best-effort device family, used only to pick the row glyph.
      *
-     * EasyTier has no platform field, so the only signal is the library version a peer reports:
-     * every node embedding the Android JNI binding ships 2.6.4, while the desktop client bundles
-     * 2.7.1. That makes the split usable today but it is a heuristic, not a fact — a desktop
-     * running 2.6.4 is drawn as a phone, and upgrading the JNI binding to 2.7.1 flips every phone
-     * to PC. When the list needs "can this be streamed from" instead of "is this a phone", replace
-     * this with a probe of the GameStream port.
+     * EasyTier has no platform field, so the only signal is the version string a peer reports:
+     * handheld builds append their OS as a trailing token (`2.6.4-android`, later `-ios`,
+     * `-harmony`), while desktops keep a plain native version (`2.7.1-2834ca7d`). So split the
+     * version on non-alphanumerics and look for a known handheld marker; anything else is PC.
+     * Supporting a new platform is one entry in [MOBILE_VERSION_MARKS], no call site changes.
+     *
+     * This is a heuristic, not a fact: a desktop that happens to carry the same marker would be
+     * drawn as a phone. When the list needs "can this be streamed from" instead of "is this a
+     * phone", replace this with a probe of the GameStream port.
      */
     internal fun kindOf(version: String?): PeerKind =
-        if (version?.startsWith(PHONE_VERSION_PREFIX) == true) PeerKind.PHONE else PeerKind.PC
+        if (versionTokens(version).any { token -> MOBILE_VERSION_MARKS.any { token.startsWith(it) } }) {
+            PeerKind.PHONE
+        } else {
+            PeerKind.PC
+        }
+
+    /** Lowercase alphanumeric runs of a version: `2.6.4-android` → `[2, 6, 4, android]`. */
+    private fun versionTokens(version: String?): List<String> =
+        version.orEmpty().lowercase().split(NON_ALPHANUMERIC).filter { it.isNotEmpty() }
+
+    private val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
+
+    /** OS markers carried by handheld builds; add one per platform as those builds appear. */
+    private val MOBILE_VERSION_MARKS = listOf("android", "ios", "harmony")
 
     private const val PUBLIC_SERVER_PREFIX = "PublicServer_"
-    private const val PHONE_VERSION_PREFIX = "2.6.4"
     private const val ROUTE_P2P = "p2p"
 
     private fun firstInstance(root: JSONObject): JSONObject? {

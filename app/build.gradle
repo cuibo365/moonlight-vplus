@@ -28,6 +28,9 @@ def escapeBuildConfigString = { value ->
 }
 def enableX86TestAbi = (project.findProperty("enableX86TestAbi") ?: "false").toString().toBoolean()
 def audioHapticsAppLabel = "Moonlight V+"
+// 自用分支的桌面名：与上游「Moonlight V+」区分开，两个包同机安装时才认得出点哪个。
+// 想换名字只改这一行（支持中文，如 "月光串流"），重新打包即可，包名不受影响。
+def easyremoteAppLabel = "easyremote"
 def audioHapticsSdkDir = (
         project.findProperty("audioHapticsSdkDir")
                 ?: localProperties.getProperty("audioHapticsSdkDir")
@@ -104,8 +107,8 @@ android {
 
         // 记录最近一次发布的版本。发版时由 CI 依据 tag 和发布历史覆写
         // （见 .github/release/version-code.sh）。
-        versionName "12.18-rc6"
-        versionCode = 121531018
+        versionName "12.18-rc7"
+        versionCode = 121531020
 
         // Optional GitHub OAuth App client ID. Enable Device Flow on the OAuth app,
         // then set githubOAuthClientId in local.properties, pass -PgithubOAuthClientId=...,
@@ -229,9 +232,12 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix ".vplus_debug"
-            resValue "string", "app_label", audioHapticsAppLabel
-            resValue "string", "app_label_root", audioHapticsAppLabel
+            // 自用分支：把包名从上游的 com.limelight.vplus_debug 改成 com.limelight.cuibo_debug，
+            // 才能和上游 qiin2333/moonlight-vplus 的包同机共存（同包名 + 不同签名会装不上）。
+            // 注意 applicationId 是「flavor.applicationId + 本后缀」拼接，不是覆盖。
+            applicationIdSuffix ".cuibo_debug"
+            resValue "string", "app_label", easyremoteAppLabel
+            resValue "string", "app_label_root", easyremoteAppLabel
 
             // R8 全量混淆是单次构建里最大的一块（两个 flavor 各跑一遍），而 debug 产物只用于
             // 本机迭代。关掉后 :app:assembleNonRootDebug 从 4 分钟级降到 1 分钟以内；release
@@ -272,8 +278,12 @@ android {
             // is to please change the applicationId before you publish.
             //
             // TL;DR: Leave the following line alone!
-            applicationIdSuffix ".qiin"
-            resValue "string", "app_label", audioHapticsAppLabel
+            //
+            // 自用分支例外：上游用 ".qiin"（release = com.limelight.qiin），本仓库改成 ".cuibo"，
+            // 这样 release 才不会和上游同 ID（同 ID 不同签名只能二选一，换 ID 才能并存）。
+            // 拼接结果：com.limelight.cuibo / com.limelight.root.cuibo。
+            applicationIdSuffix ".cuibo"
+            resValue "string", "app_label", easyremoteAppLabel
             resValue "string", "app_label_root", "Moonlight (Root)"
 
             minifyEnabled true
@@ -290,6 +300,11 @@ android {
         }
     }
 }
+
+// 产物文件名不在这里改：AGP 9 的 androidComponents.onVariants 在 newDsl=false 的兼容层里
+// 不可用（ApplicationAndroidComponentsExtensionImplCompat 没有该方法），而 legacy 的
+// applicationVariants 又要看 AGP 脸色。重命名放在 build-debug.bat / build-release.bat 里做，
+// 构建脚本保持与上游一致。
 
 // Remove this backport and its version constraint once Compose can be upgraded to
 // a release containing androidx/androidx@7a2b72d8 without dropping API 22.

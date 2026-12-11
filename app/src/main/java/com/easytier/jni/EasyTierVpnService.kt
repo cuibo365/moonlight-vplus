@@ -46,6 +46,7 @@ class EasyTierVpnService : VpnService() {
             network.start()
             check(network.isRunning)
             manager = network
+            lastStartError = null
         } catch (failure: Exception) {
             if (!discardStaleStart(token, startId)) failStart(token, failure)
         } catch (failure: LinkageError) {
@@ -66,6 +67,9 @@ class EasyTierVpnService : VpnService() {
 
     private fun failStart(token: Long, failure: Throwable) {
         Log.w(CHANNEL, "Unable to start ET", failure)
+        // Kept on the companion so the network page can say *why* instead of just "stopped":
+        // a failure here leaves no EasyTierManager behind, so there is nothing else to read.
+        lastStartError = failure.message ?: failure.javaClass.simpleName
         Toast.makeText(this, R.string.easytier_start_failed, Toast.LENGTH_LONG).show()
         if (shutdown()) sessions.finish(token)
     }
@@ -174,6 +178,10 @@ class EasyTierVpnService : VpnService() {
         internal val requested get() = sessions.requested
         internal val isRequested get() = requested.value != null
         internal var manager by mutableStateOf<EasyTierManager?>(null)
+            private set
+
+        /** Reason the last start attempt failed; null after a successful start. */
+        internal var lastStartError by mutableStateOf<String?>(null)
             private set
 
         internal fun requestStart(context: Context): Long? {

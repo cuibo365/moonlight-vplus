@@ -3,5 +3,7 @@
 
     <!-- Non-root application name -->
     <!-- FIXME: We should set extractNativeLibs=false but this breaks installation on the Fire TV 3 -->
-    <application android:label="Moonlight V+" />
+    <!-- 应用名走 build.gradle 的 resValue app_label（easyremoteAppLabel），
+         不要在这里写死字面量，否则会把 resValue 覆盖掉、桌面仍显示 Moonlight V+ -->
+    <application android:label="@string/app_label" />
 </manifest>

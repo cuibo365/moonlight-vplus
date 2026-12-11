@@ -8,12 +8,27 @@ internal data class EasyTierConfigUiState(
         val networkName: String = "",
         val networkSecret: String = "",
         val ipv4: String = "",
+        /** Prefix of `ipv4`; the desktop's form edits it as its own field, and `build` used to hard-code 24. */
+        val prefixLength: Int = 24,
+        /** TUN MTU. EasyTier's default is 1380 unencrypted / 1360 encrypted; the panel exposes it too. */
+        val mtu: Int = 1380,
+        /** `[[proxy_network]]` entries, one CIDR per line. */
+        val proxyCidrs: String = "",
         val listeners: String = "",
         val peers: String = "",
+        /** Outbound connection preference. `udp` matches the desktop; TCP only makes sense as a fallback. */
+        val defaultProtocol: String = "udp",
         val useSmoltcp: Boolean = false,
         val latencyFirst: Boolean = false,
         val disableP2p: Boolean = false,
-        val privateMode: Boolean = false,
+        /** Desktop default is on: inbound connections must match this network's secret. */
+        val privateMode: Boolean = true,
+        /** Desktop default is on: stop forwarding other peers' data-plane traffic. */
+        val disableRelayData: Boolean = true,
+        /** Desktop default is on: keep forwarding control-plane RPC, which hole punching coordinates over. */
+        val relayAllPeerRpc: Boolean = true,
+        /** Desktop default is on: UPnP/NAT-PMP mapping never works on home routers and costs a second per socket. */
+        val disableUpnp: Boolean = true,
         val disableIpv6: Boolean = false,
         val enableKcpProxy: Boolean = false,
         val disableKcpInput: Boolean = false,
@@ -30,6 +45,23 @@ internal data class EasyTierConfigUiState(
 internal object EasyTierTomlCodec {
     private const val DEFAULT_IPV4 = "10.0.0.1"
 
+    /** The listener the desktop configures: UDP only, on 12010 (next to the 12011 discovery service). */
+    private const val DEFAULT_LISTENER = "udp://0.0.0.0:12010"
+
+    /**
+     * The three-listener block `Defaults.defaultConfig` used to ship with. It is treated as "unset"
+     * so an existing install picks up the desktop's single-UDP listener instead of having to be
+     * edited by hand; nobody chose those values deliberately, they were just the template.
+     */
+    private val LEGACY_LISTENERS = listOf(
+            "tcp://0.0.0.0:11010",
+            "udp://0.0.0.0:11010",
+            "wg://0.0.0.0:11011"
+    )
+
+    private fun normalizeListeners(raw: String): String =
+            if (nonBlankLines(raw) == LEGACY_LISTENERS) DEFAULT_LISTENER else raw
+
     fun parseConfig(toml: String): EasyTierConfigUiState {
         val ipv4Full = extractValue(toml, "ipv4", "")
         val ipv4 = if (ipv4Full.contains("/")) {
@@ -37,6 +69,7 @@ internal object EasyTierTomlCodec {
         } else {
             ipv4Full
         }
+        val prefixLength = ipv4Full.substringAfter("/", "24").toIntOrNull() ?: 24
         val isIpv6Enabled = extractValue(toml, "enable_ipv6", "true").toBoolean()
         val isEncryptionEnabled = extractValue(toml, "enable_encryption", "true").toBoolean()
 
@@ -45,12 +78,19 @@ internal object EasyTierTomlCodec {
                 networkName = extractValue(toml, "network_name", ""),
                 networkSecret = extractValue(toml, "network_secret", ""),
                 ipv4 = ipv4,
-                listeners = extractListAsString(toml, "listeners"),
+                prefixLength = prefixLength,
+                mtu = extractValue(toml, "mtu", "1380").toIntOrNull() ?: 1380,
+                proxyCidrs = extractProxyCidrs(toml),
+                listeners = normalizeListeners(extractListAsString(toml, "listeners")),
                 peers = extractListAsString(toml, "uri"),
+                defaultProtocol = extractValue(toml, "default_protocol", "udp"),
                 useSmoltcp = extractValue(toml, "use_smoltcp", "false").toBoolean(),
                 latencyFirst = extractValue(toml, "latency_first", "false").toBoolean(),
                 disableP2p = extractValue(toml, "disable_p2p", "false").toBoolean(),
-                privateMode = extractValue(toml, "private_mode", "false").toBoolean(),
+                privateMode = extractValue(toml, "private_mode", "true").toBoolean(),
+                disableRelayData = extractValue(toml, "disable_relay_data", "true").toBoolean(),
+                relayAllPeerRpc = extractValue(toml, "relay_all_peer_rpc", "true").toBoolean(),
+                disableUpnp = extractValue(toml, "disable_upnp", "true").toBoolean(),
                 disableIpv6 = !isIpv6Enabled,
                 enableKcpProxy = extractValue(toml, "enable_kcp_proxy", "false").toBoolean(),
                 disableKcpInput = extractValue(toml, "disable_kcp_input", "false").toBoolean(),
@@ -68,11 +108,14 @@ internal object EasyTierTomlCodec {
         appendTomlString(sb, "hostname", config.hostname.ifBlank { EASYTIER_DEFAULT_HOSTNAME })
         appendTomlString(sb, "instance_name", "Default")
         sb.append("dhcp = false\n")
-        appendTomlString(sb, "ipv4", "${config.ipv4.ifBlank { DEFAULT_IPV4 }}/24", writeEmpty = true)
-
+        appendTomlString(
+                sb,
+                "ipv4",
+                "${config.ipv4.ifBlank { DEFAULT_IPV4 }}/${config.prefixLength.coerceIn(8, 32)}",
+                writeEmpty = true
+        )
         appendTomlStringArray(sb, "listeners", nonBlankLines(config.listeners))
 
-        appendTomlString(sb, "rpc_portal", "0.0.0.0:0")
         sb.append("\n[network_identity]\n")
 
         appendTomlString(sb, "network_name", config.networkName)
@@ -82,11 +125,28 @@ internal object EasyTierTomlCodec {
             appendTomlPeer(sb, peer)
         }
 
+        // `proxy_network` is a repeated table, not a string array: `[[proxy_network]] cidr = "…"`.
+        for (cidr in nonBlankLines(config.proxyCidrs)) {
+            sb.append("\n[[proxy_network]]\n")
+            appendTomlString(sb, "cidr", cidr)
+        }
+
         sb.append("\n[flags]\n")
+        // `mtu` belongs to `Flags` (common.proto), not to the top level: written above it was
+        // silently ignored and the default 1380 always won, even after editing it in the panel.
+        sb.append("mtu = ").append(config.mtu.coerceIn(400, 1380)).append("\n")
+        // Outbound preference: EasyTier defaults to tcp, which turns the stream into TCP-in-TCP
+        // and head-of-line-blocks on loss.
+        appendTomlString(sb, "default_protocol", config.defaultProtocol.ifBlank { "udp" })
         appendFlagIfNotDefault(sb, "use_smoltcp", config.useSmoltcp, false)
         appendFlagIfNotDefault(sb, "latency_first", config.latencyFirst, false)
         appendFlagIfNotDefault(sb, "disable_p2p", config.disableP2p, false)
-        appendFlagIfNotDefault(sb, "private_mode", config.privateMode, false)
+        // These four are always written out, even at EasyTier's own default: the panel can toggle
+        // them, so the document must say what the user chose instead of leaving it to a default.
+        sb.append("private_mode = ").append(config.privateMode).append("\n")
+        sb.append("disable_relay_data = ").append(config.disableRelayData).append("\n")
+        sb.append("relay_all_peer_rpc = ").append(config.relayAllPeerRpc).append("\n")
+        sb.append("disable_upnp = ").append(config.disableUpnp).append("\n")
         appendFlagIfNotDefault(sb, "enable_ipv6", !config.disableIpv6, true)
         appendFlagIfNotDefault(sb, "enable_kcp_proxy", config.enableKcpProxy, false)
         appendFlagIfNotDefault(sb, "disable_kcp_input", config.disableKcpInput, false)
@@ -170,6 +230,21 @@ internal object EasyTierTomlCodec {
         sb.append("\n[[peer]]\n")
         appendTomlString(sb, "uri", uri)
     }
+
+    /**
+     * Every `cidr = "…"` line, joined by newlines.
+     *
+     * Only `[[proxy_network]]` uses that key in the documents we write; the file logger section
+     * uses `file`/`dir`/`level`, so there is nothing else to confuse it with.
+     */
+    private fun extractProxyCidrs(toml: String): String = toml.split("\n")
+            .map { it.trim() }
+            .filter { it.startsWith("cidr =") }
+            .mapNotNull { line ->
+                runCatching { tomlUnquoted(line.split("=", limit = 2)[1].trim()) }.getOrNull()
+            }
+            .filter { it.isNotEmpty() }
+            .joinToString("\n")
 
     private fun nonBlankLines(value: String): List<String> {
         return value.split("\n")

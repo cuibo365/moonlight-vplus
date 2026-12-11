@@ -1,7 +1,12 @@
 package com.limelight.home
 
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.net.VpnService
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -59,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import com.easytier.jni.EasyTierVpnService
 import com.limelight.R
 import com.limelight.preferences.StreamSettings
+import com.limelight.utils.easytier.EasyTierConfigUiState
+import com.limelight.utils.easytier.EasyTierController
+import com.limelight.utils.easytier.EasyTierTomlCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,6 +97,9 @@ internal fun HomeShellScreen(
     // The virtual IP is the identity used across restarts (peer ids change, offline rows have none).
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var allDevices by rememberSaveable { mutableStateOf(false) }
+    // The edit page is a state of this activity for the same reason the detail page is: it lives
+    // under the bottom bar, so backing out of it must return to the network tab, not finish.
+    var editingNetwork by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -99,6 +110,84 @@ internal fun HomeShellScreen(
     val manager = EasyTierVpnService.manager
     val json = manager?.latestNetworkInfoJson
     val snapshot = remember(json) { NetworkSnapshotParser.parse(json) }
+
+    // Network tab state. The running info carries no network name, so it comes from the local TOML
+    // and is refreshed after the edit page writes a new one.
+    var draft by remember { mutableStateOf(LoginSession.draft(context)) }
+    val instance = remember(json, draft.networkName) {
+        NetworkInstanceParser.parse(json, draft.networkName)
+    }
+    val runtime = when {
+        instance?.errorMsg != null ||
+            EasyTierVpnService.lastStartError != null ||
+            manager?.lastError != null -> NetworkRuntime.FAILED
+        instance?.running == true -> NetworkRuntime.RUNNING
+        EasyTierVpnService.isRequested || manager != null -> NetworkRuntime.STARTING
+        else -> NetworkRuntime.STOPPED
+    }
+    val errorDetail = EasyTierVpnService.lastStartError
+        ?: manager?.lastError
+        ?: instance?.errorMsg
+
+    var editBusy by remember { mutableStateOf(false) }
+    var editStatus by remember { mutableStateOf<String?>(null) }
+
+    // Restart needs VPN consent only when it was revoked; normally `prepare` returns null and the
+    // tunnel comes straight back up.
+    val restartConsent = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            EasyTierVpnService.requestStart(context)
+        }
+    }
+
+    /**
+     * Writes the TOML, then optionally cycles the tunnel.
+     *
+     * "Save and restart" has to stop first: the service refuses a second `runNetworkInstance` while
+     * one is live, so unlike the desktop (which swaps the instance inside the core) a restart here
+     * is a real interruption of any running stream.
+     */
+    fun applyConfig(config: EasyTierConfigUiState, restart: Boolean) {
+        if (editBusy) return
+        editBusy = true
+        editStatus = context.getString(R.string.home_edit_saving)
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                context.getSharedPreferences(
+                    EasyTierController.EASYTIER_PREFS,
+                    Context.MODE_PRIVATE
+                ).edit()
+                    .putString(EasyTierController.KEY_TOML_CONFIG, EasyTierTomlCodec.build(config))
+                    .commit()
+            }
+            if (!saved) {
+                editBusy = false
+                editStatus = context.getString(R.string.home_edit_save_failed)
+                return@launch
+            }
+            draft = LoginSession.draft(context)
+            if (!restart) {
+                editBusy = false
+                // Stays on the page so the "saved, applies on next start" note is actually read;
+                // the new values would otherwise only take effect behind the user's back.
+                editStatus = context.getString(R.string.home_edit_saved)
+                return@launch
+            }
+            editStatus = context.getString(R.string.home_edit_restarting)
+            withContext(Dispatchers.IO) { EasyTierVpnService.stop() }
+            val consent = VpnService.prepare(context)
+            if (consent == null) {
+                EasyTierVpnService.requestStart(context)
+            } else {
+                restartConsent.launch(consent)
+            }
+            editBusy = false
+            editStatus = null
+            editingNetwork = false
+        }
+    }
 
     // Devices seen in previous sessions. Loaded once so the screen has content before the mesh
     // answers, then rewritten every time a snapshot confirms someone is online.
@@ -132,8 +221,9 @@ internal fun HomeShellScreen(
     // The detail page and the all-devices list are states of this activity, not activities of their
     // own, so without this the system back button would finish the whole app from a sub-page.
     // Dialogs opened inside the detail page register their own handler later, so they win first.
-    BackHandler(enabled = openPeer != null || allDevices) {
+    BackHandler(enabled = openPeer != null || allDevices || editingNetwork) {
         when {
+            editingNetwork -> editingNetwork = false
             openPeer != null -> selectedKey = null
             allDevices -> allDevices = false
         }
@@ -146,6 +236,19 @@ internal fun HomeShellScreen(
     ) {
         Box(modifier = Modifier.weight(1f)) {
             when {
+                editingNetwork -> NetworkEditScreen(
+                    // Read once per visit: re-parsing on every keystroke would re-create the
+                    // `initial` value under the form's own state for no benefit.
+                    initial = remember(editingNetwork) {
+                        EasyTierTomlCodec.parseConfig(EasyTierController.readConfig(context))
+                    },
+                    busy = editBusy,
+                    statusText = editStatus,
+                    onSave = { config, restart -> applyConfig(config, restart) },
+                    onReset = onSignOut,
+                    onBack = { editingNetwork = false }
+                )
+
                 openPeer != null -> DeviceDetailScreen(
                     peer = openPeer,
                     hostClient = hostClient,
@@ -180,7 +283,16 @@ internal fun HomeShellScreen(
                     onOpenNetwork = { selectedIndex = 1 }
                 )
 
-                else -> NetworkDebugTab()
+                else -> NetworkDebugTab(
+                    instance = instance,
+                    networkName = draft.networkName,
+                    runtime = runtime,
+                    errorDetail = errorDetail,
+                    onEdit = {
+                        editStatus = null
+                        editingNetwork = true
+                    }
+                )
             }
         }
         HomeBottomBar(
@@ -189,6 +301,9 @@ internal fun HomeShellScreen(
                 selectedIndex = it
                 selectedKey = null
                 allDevices = false
+                // Leaving the edit page from the bottom bar discards nothing it has not already
+                // saved, but it must not stay open underneath another tab.
+                editingNetwork = false
             },
             onOpenSettings = {
                 // The classic settings screen is a plain PreferenceActivity (`StreamSettings`), the
@@ -542,93 +657,11 @@ private fun EmptyDevicesCard() {
     }
 }
 
-// ---------------------------------------------------------------- network tab
-
-@Composable
-private fun NetworkDebugTab(modifier: Modifier = Modifier) {
-    val unknown = stringResource(R.string.home_shell_network_unknown)
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-    ) {
-        Spacer(Modifier.height(24.dp))
-        TabHeader(
-            title = stringResource(R.string.home_shell_network_title),
-            subtitle = stringResource(R.string.home_shell_network_subtitle)
-        )
-        Spacer(Modifier.height(24.dp))
-
-        // Connection state — placeholder for the EasyTier instance state.
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.outline)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.home_shell_network_status_disconnected),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { /* placeholder: open EasyTier config */ }) {
-                        Text(stringResource(R.string.home_shell_network_configure))
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.home_shell_network_status_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        SectionCard(title = stringResource(R.string.home_shell_network_section_local)) {
-            InfoRow(stringResource(R.string.home_shell_network_label_virtual_ip), unknown)
-            RowDivider()
-            InfoRow(stringResource(R.string.home_shell_network_label_network), unknown)
-            RowDivider()
-            InfoRow(stringResource(R.string.home_shell_network_label_mtu), unknown)
-        }
-
-        Spacer(Modifier.height(14.dp))
-        SectionCard(title = stringResource(R.string.home_shell_network_section_diagnostics)) {
-            InfoRow(stringResource(R.string.home_shell_network_label_nat), unknown)
-            RowDivider()
-            InfoRow(stringResource(R.string.home_shell_network_label_punch), unknown)
-            RowDivider()
-            InfoRow(stringResource(R.string.home_shell_network_label_relay), unknown)
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-}
 
 // ---------------------------------------------------------------- shared bits
 
 @Composable
-private fun TabHeader(title: String, subtitle: String) {
+internal fun TabHeader(title: String, subtitle: String? = null) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
@@ -636,12 +669,14 @@ private fun TabHeader(title: String, subtitle: String) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (!subtitle.isNullOrEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

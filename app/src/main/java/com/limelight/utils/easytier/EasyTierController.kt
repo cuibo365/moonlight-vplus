@@ -798,12 +798,17 @@ class EasyTierController(
     }
 
     private object Defaults {
+        /**
+         * Template used until the user signs in for the first time. It mirrors what the desktop
+         * client writes (see `render_toml` in easy-remote-client): a single UDP listener for LAN
+         * direct connect, and the four flags the streaming path depends on. `rpc_portal` is
+         * deliberately absent — EasyTier only accepts it as a CLI flag / `ET_RPC_PORTAL`.
+         */
         val defaultConfig = "instance_name = \"Default\"\n" +
                 "hostname = \"moonlight-V+\"\n" +
                 "ipv4 = \"10.0.0.1/24\"\n" +
                 "dhcp = false\n" +
-                "listeners = [\"tcp://0.0.0.0:11010\", \"udp://0.0.0.0:11010\", \"wg://0.0.0.0:11011\"]\n" +
-                "rpc_portal = \"0.0.0.0:0\"\n" +
+                "listeners = [\"udp://0.0.0.0:12010\"]\n" +
                 "\n" +
                 "[network_identity]\n" +
                 "network_name = \"easytier\"\n" +
@@ -812,7 +817,13 @@ class EasyTierController(
                 "[[peer]]\n" +
                 "uri = \"tcp://public.easytier.top:11010\"\n" +
                 "\n" +
-                "[flags]\n"
+                "[flags]\n" +
+                "mtu = 1380\n" +
+                "default_protocol = \"udp\"\n" +
+                "private_mode = true\n" +
+                "disable_relay_data = true\n" +
+                "relay_all_peer_rpc = true\n" +
+                "disable_upnp = true\n"
     }
 
     private fun saveConfiguration(config: EasyTierConfigUiState, showToast: Boolean) {

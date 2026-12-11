@@ -73,7 +73,8 @@ private const val MAX_DEVICE_NAME = 32
  * produces two dialects of the same file.
  *
  * Note the codec only understands the keys the panel exposes. Anything else in the document
- * (mtu, disable_relay_data, …) is dropped on write — the same trade-off the panel already makes.
+ * (`[secure_mode]`, `[[port_forward]]`, `credential_file`, …) is dropped on write — the same
+ * trade-off the panel already makes.
  */
 internal object LoginSession {
 
@@ -107,22 +108,19 @@ internal object LoginSession {
      * Persists the values and marks the session active in a single write, so there is no window
      * where the flag says "signed in" but the config is missing.
      *
-     * The typed node replaces the first peer; any additional rendezvous nodes already configured
-     * are kept behind it instead of being silently thrown away.
+     * The typed node becomes the only rendezvous peer. Older builds appended whatever was already
+     * in the config behind it, so a mistyped address stayed in the list forever and kept showing
+     * up in the edit page.
      */
     fun signIn(context: Context, draft: LoginDraft): Boolean {
         val current = EasyTierTomlCodec.parseConfig(EasyTierController.readConfig(context))
-        val extraPeers = current.peers.lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && it != draft.node }
-            .toList()
 
         val merged = current.copy(
             hostname = draft.deviceName,
             networkName = draft.networkName,
             networkSecret = draft.networkSecret,
             ipv4 = draft.virtualIp,
-            peers = (listOf(draft.node) + extraPeers).joinToString("\n"),
+            peers = draft.node,
         )
 
         return prefs(context).edit()
