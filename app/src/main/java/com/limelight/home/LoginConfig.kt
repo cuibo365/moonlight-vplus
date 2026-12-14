@@ -3,9 +3,10 @@ package com.limelight.home
 import android.content.Context
 import androidx.annotation.StringRes
 import com.limelight.R
-import com.limelight.utils.easytier.EASYTIER_DEFAULT_HOSTNAME
+import com.limelight.utils.easytier.MAX_DEVICE_NAME
 import com.limelight.utils.easytier.EasyTierController
 import com.limelight.utils.easytier.EasyTierTomlCodec
+import com.limelight.utils.easytier.defaultDeviceName
 
 /**
  * The values the sign-in screen collects, mirroring the easy-remote desktop client.
@@ -16,10 +17,12 @@ import com.limelight.utils.easytier.EasyTierTomlCodec
  * unique IP, so the screen can only explain the rule — it cannot enforce it across devices.
  *
  * [deviceName] is not a credential: it is the `hostname` EasyTier announces, i.e. the name the
- * other devices see in their lists. It used to be hard-coded to `moonlight-V+`.
+ * other devices see in their lists. Leaving it empty is allowed and means "use this device's own
+ * name", the same rule the desktop client applies to its hostname field. [LoginScreen] fills the
+ * real name in on submit, so the stored TOML never contains a blank hostname.
  */
 internal data class LoginDraft(
-    val deviceName: String = EASYTIER_DEFAULT_HOSTNAME,
+    val deviceName: String = "",
     val node: String = "",
     val networkName: String = "",
     val networkSecret: String = "",
@@ -27,7 +30,6 @@ internal data class LoginDraft(
 )
 
 internal enum class LoginError(@StringRes val messageRes: Int) {
-    DeviceNameMissing(R.string.home_login_error_device_missing),
     DeviceNameTooLong(R.string.home_login_error_device_too_long),
     NodeMissing(R.string.home_login_error_node_missing),
     NodeScheme(R.string.home_login_error_node_scheme),
@@ -52,9 +54,9 @@ internal fun LoginDraft.normalized(): LoginDraft = copy(
 )
 
 internal fun LoginDraft.validate(): LoginError? {
-    if (deviceName.isEmpty()) return LoginError.DeviceNameMissing
-    // The hostname ends up in TOML and in every peer's device list; keep it short enough to render
-    // on one line and avoid the empty/whitespace cases the native side rejects.
+    // An empty device name passes: LoginScreen substitutes this device's own name on submit and
+    // LoginSession does the same before writing TOML, which is what the desktop client does with a
+    // blank hostname. Only an over-long one is rejected -- the core would silently cut it to 32.
     if (deviceName.length > MAX_DEVICE_NAME) return LoginError.DeviceNameTooLong
     if (node.isEmpty()) return LoginError.NodeMissing
     if (!NODE_SCHEME.containsMatchIn(node)) return LoginError.NodeScheme
@@ -63,8 +65,6 @@ internal fun LoginDraft.validate(): LoginError? {
     if (!IPV4.matches(virtualIp)) return LoginError.IpInvalid
     return null
 }
-
-private const val MAX_DEVICE_NAME = 32
 
 /**
  * Reads and writes the one source of truth we already have: the EasyTier TOML in
@@ -92,10 +92,21 @@ internal object LoginSession {
         return draft(context).validate() == null
     }
 
+    /**
+     * What the form shows when the user signs out: the network that is still stored, so switching
+     * back is one tap. Returns null when nothing was ever saved -- then the caller shows an empty
+     * form instead of the shipped template (`10.0.0.1/24`, `easytier`, `tcp://public.easytier.top`).
+     */
+    fun savedDraft(context: Context): LoginDraft? =
+        if (prefs(context).contains(EasyTierController.KEY_TOML_CONFIG)) draft(context) else null
+
     fun draft(context: Context): LoginDraft {
         val config = EasyTierTomlCodec.parseConfig(EasyTierController.readConfig(context))
         return LoginDraft(
-            deviceName = config.hostname.ifBlank { EASYTIER_DEFAULT_HOSTNAME },
+            // A blank hostname can only come from an old or hand-edited config; showing this
+            // device's own name is more useful than an empty field, and it is what a new sign-in
+            // would store anyway.
+            deviceName = config.hostname.ifBlank { defaultDeviceName(context) },
             node = config.peers.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
                 .orEmpty(),
             networkName = config.networkName,
@@ -124,7 +135,10 @@ internal object LoginSession {
         )
 
         return prefs(context).edit()
-            .putString(EasyTierController.KEY_TOML_CONFIG, EasyTierTomlCodec.build(merged))
+            .putString(
+                EasyTierController.KEY_TOML_CONFIG,
+                EasyTierTomlCodec.build(merged, defaultDeviceName(context))
+            )
             .putBoolean(KEY_SIGNED_IN, true)
             .commit()
     }

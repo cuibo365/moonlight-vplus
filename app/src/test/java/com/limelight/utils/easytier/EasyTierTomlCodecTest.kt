@@ -5,19 +5,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EasyTierTomlCodecTest {
+    private val hostname = "test-device"
+
     @Test
     fun buildPreservesEmptyNetworkSecret() {
         val toml = EasyTierTomlCodec.build(EasyTierConfigUiState(
                 networkName = "easytier",
                 networkSecret = ""
-        ))
+        ), hostname)
 
         assertTrue(toml.contains("network_secret = \"\""))
     }
 
     @Test
     fun buildUsesDefaultIpv4WhenConfigIpv4IsBlank() {
-        val toml = EasyTierTomlCodec.build(EasyTierConfigUiState(ipv4 = ""))
+        val toml = EasyTierTomlCodec.build(EasyTierConfigUiState(ipv4 = ""), hostname)
 
         assertTrue(toml.contains("ipv4 = \"10.0.0.1/24\""))
     }
@@ -31,7 +33,7 @@ class EasyTierTomlCodecTest {
                 peers = "tcp://example.com/path\\with\"quote"
         )
 
-        val parsed = EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(original))
+        val parsed = EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(original, hostname))
 
         assertEquals(original.networkName, parsed.networkName)
         assertEquals(original.networkSecret, parsed.networkSecret)
@@ -44,7 +46,7 @@ class EasyTierTomlCodecTest {
                 listeners = "udp://0.0.0.0:11010\ntcp://host/with\\slash\nwg://host/with\"quote"
         )
 
-        val parsed = EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(original))
+        val parsed = EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(original, hostname))
 
         assertEquals(original.listeners, parsed.listeners)
     }

@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Launcher icon (API 26+), shared by the manifest icon/roundIcon, the launcher
+    activity and both activity-aliases, plus the splash screen.
+
+    Artwork: EasyTier GUI's Android icon (easytier-gui/src-tauri/icons/android).
+    The source is transparent, blue line art drawn for a white backdrop, and it
+    fills its canvas edge to edge, so a 19% inset is required: it brings the outer
+    ring down to ~66dp of the 108dp layer, inside the mask-safe circle, so no
+    launcher mask clips it.
+
+    No <monochrome> layer on purpose: there is no monochrome variant of this
+    artwork, and a tinted silhouette of the ring shape would look like a blob.
+    Themed launchers simply fall back to the normal icon.
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
     <background>
@@ -9,15 +23,8 @@
     <foreground>
         <aapt:attr name="android:drawable">
             <inset
-                android:drawable="@drawable/saba"
-                android:inset="18%" />
+                android:drawable="@mipmap/ic_launcher_saba_foreground"
+                android:inset="19%" />
         </aapt:attr>
     </foreground>
-    <monochrome>
-        <aapt:attr name="android:drawable">
-            <inset
-                android:drawable="@drawable/saba_monochrome"
-                android:inset="18%" />
-        </aapt:attr>
-    </monochrome>
 </adaptive-icon>

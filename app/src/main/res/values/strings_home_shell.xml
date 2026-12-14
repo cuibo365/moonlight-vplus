@@ -167,7 +167,7 @@
     <string name="home_login_title">Connect to your PC</string>
     <string name="home_login_subtitle">Enter the details of one network. Devices that join it will see each other.</string>
     <string name="home_login_field_device">Device name</string>
-    <string name="home_login_field_device_hint">The name other devices see. Anything you like.</string>
+    <string name="home_login_field_device_hint">The name other devices see. Leave blank to use this device\'s own name.</string>
     <string name="home_login_field_device_placeholder">e.g. Living room PC</string>
     <string name="home_login_field_node">Shared node</string>
     <string name="home_login_field_node_hint">Rendezvous address. Must match on every client.</string>
@@ -183,7 +183,6 @@
     <string name="home_login_password_hide">Hide</string>
     <string name="home_login_action_connect">Connect</string>
     <string name="home_login_action_connecting">Connecting…</string>
-    <string name="home_login_error_device_missing">Enter a device name</string>
     <string name="home_login_error_device_too_long">The device name is limited to 32 characters</string>
     <string name="home_login_error_node_missing">Enter the shared node address</string>
     <string name="home_login_error_node_scheme">The address needs a protocol, e.g. tcp://1.2.3.4:11010</string>

@@ -67,6 +67,7 @@ import com.limelight.preferences.StreamSettings
 import com.limelight.utils.easytier.EasyTierConfigUiState
 import com.limelight.utils.easytier.EasyTierController
 import com.limelight.utils.easytier.EasyTierTomlCodec
+import com.limelight.utils.easytier.defaultDeviceName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -159,7 +160,10 @@ internal fun HomeShellScreen(
                     EasyTierController.EASYTIER_PREFS,
                     Context.MODE_PRIVATE
                 ).edit()
-                    .putString(EasyTierController.KEY_TOML_CONFIG, EasyTierTomlCodec.build(config))
+                    .putString(
+                        EasyTierController.KEY_TOML_CONFIG,
+                        EasyTierTomlCodec.build(config, defaultDeviceName(context))
+                    )
                     .commit()
             }
             if (!saved) {

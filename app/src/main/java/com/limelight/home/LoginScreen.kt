@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.limelight.R
+import com.limelight.utils.easytier.defaultDeviceName
 
 /**
  * Sign-in screen for the reworked shell, following the easy-remote desktop client: one card with
@@ -60,14 +62,22 @@ import com.limelight.R
  * to a server. It validates the shape of the values, hands them to [onSubmit] and leaves the
  * persistence + tunnel start to the host activity.
  *
- * The values are remembered per field so a rotation or a trip through the VPN consent dialog does
- * not wipe what the user typed.
+ * The shipped template values (`10.0.0.1/24`, `easytier`, `tcp://public.easytier.top:11010`) are
+ * never shown as if they were the user's own: on a fresh install the caller passes nothing
+ * ([prefill] defaults to an empty [LoginDraft]); after signing out it passes the network that is
+ * still stored, so getting back in is one tap.
+ *
+ * An empty device name is not an error: the real device name is substituted on submit, exactly
+ * like the desktop client treats a blank hostname.
+ *
+ * The values are still remembered per field so a rotation or a trip through the VPN consent dialog
+ * does not wipe what the user typed.
  */
 @Composable
 internal fun LoginScreen(
-    prefill: LoginDraft,
     busy: Boolean,
     onSubmit: (LoginDraft) -> Unit,
+    prefill: LoginDraft = LoginDraft(),
 ) {
     var deviceName by rememberSaveable { mutableStateOf(prefill.deviceName) }
     var node by rememberSaveable { mutableStateOf(prefill.node) }
@@ -77,10 +87,18 @@ internal fun LoginScreen(
     var secretVisible by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val submit: () -> Unit = {
         focusManager.clearFocus()
-        val draft = LoginDraft(deviceName, node, networkName, networkSecret, virtualIp).normalized()
+        // Blank device name means "use this device's own name", the same rule as the desktop
+        // client. Resolving it here (and writing it back into the field) means the stored TOML
+        // never carries an empty hostname and the user sees what will be announced.
+        val effectiveName = deviceName.trim().ifEmpty { defaultDeviceName(context) }
+        if (deviceName != effectiveName) {
+            deviceName = effectiveName
+        }
+        val draft = LoginDraft(effectiveName, node, networkName, networkSecret, virtualIp).normalized()
         val failure = draft.validate()
         if (failure != null) {
             error = failure.messageRes

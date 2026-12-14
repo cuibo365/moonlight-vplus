@@ -1,10 +1,12 @@
 package com.limelight.utils.easytier
 
-/** Name this node announces to the mesh. Was hard-coded; now editable from the sign-in screen. */
-internal const val EASYTIER_DEFAULT_HOSTNAME = "moonlight-V+"
-
+/**
+ * Hostname announced to the mesh. Empty means "not chosen yet": the UI substitutes the device's own
+ * name ([defaultDeviceName]) and [EasyTierTomlCodec.build] refuses to write a blank one, because the
+ * core would fall back to `gethostname()` -- `localhost` on Android.
+ */
 internal data class EasyTierConfigUiState(
-        val hostname: String = EASYTIER_DEFAULT_HOSTNAME,
+        val hostname: String = "",
         val networkName: String = "",
         val networkSecret: String = "",
         val ipv4: String = "",
@@ -74,7 +76,7 @@ internal object EasyTierTomlCodec {
         val isEncryptionEnabled = extractValue(toml, "enable_encryption", "true").toBoolean()
 
         return EasyTierConfigUiState(
-                hostname = extractValue(toml, "hostname", EASYTIER_DEFAULT_HOSTNAME),
+                hostname = extractValue(toml, "hostname", ""),
                 networkName = extractValue(toml, "network_name", ""),
                 networkSecret = extractValue(toml, "network_secret", ""),
                 ipv4 = ipv4,
@@ -103,9 +105,16 @@ internal object EasyTierTomlCodec {
         )
     }
 
-    fun build(config: EasyTierConfigUiState): String {
+    /**
+     * Serialises the UI state to TOML.
+     *
+     * [fallbackHostname] is required, not defaulted: a blank hostname must never be written, and it
+     * must never silently become a fixed literal either (the core would only replace a *missing*
+     * value with `gethostname()`, i.e. `localhost` on Android). Callers pass [defaultDeviceName].
+     */
+    fun build(config: EasyTierConfigUiState, fallbackHostname: String): String {
         val sb = StringBuilder()
-        appendTomlString(sb, "hostname", config.hostname.ifBlank { EASYTIER_DEFAULT_HOSTNAME })
+        appendTomlString(sb, "hostname", config.hostname.ifBlank { fallbackHostname })
         appendTomlString(sb, "instance_name", "Default")
         sb.append("dhcp = false\n")
         appendTomlString(

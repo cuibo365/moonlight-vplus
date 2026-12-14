@@ -804,8 +804,8 @@ class EasyTierController(
          * direct connect, and the four flags the streaming path depends on. `rpc_portal` is
          * deliberately absent — EasyTier only accepts it as a CLI flag / `ET_RPC_PORTAL`.
          */
-        val defaultConfig = "instance_name = \"Default\"\n" +
-                "hostname = \"moonlight-V+\"\n" +
+        fun defaultConfig(context: Context): String = "instance_name = \"Default\"\n" +
+                "hostname = " + EasyTierTomlCodec.tomlQuoted(defaultDeviceName(context)) + "\n" +
                 "ipv4 = \"10.0.0.1/24\"\n" +
                 "dhcp = false\n" +
                 "listeners = [\"udp://0.0.0.0:12010\"]\n" +
@@ -830,7 +830,7 @@ class EasyTierController(
         val editor = prefs.edit()
         val networkConfig = config.copy(autoStart = false, quickTile = false)
         if (networkConfig != EasyTierTomlCodec.parseConfig(getEasyTierConfig())) {
-            editor.putString(KEY_TOML_CONFIG, EasyTierTomlCodec.build(networkConfig))
+            editor.putString(KEY_TOML_CONFIG, EasyTierTomlCodec.build(networkConfig, defaultDeviceName(activity)))
             EasyTierVpnService.stop()
         }
         editor
@@ -1125,8 +1125,11 @@ class EasyTierController(
     companion object {
         private const val KEY_AUTO_START = "auto_start_on_app_launch"
         private const val KEY_TILE_OFFER_PENDING = "pending_tile_offer"
-        internal fun readConfig(context: Context): String = context.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_TOML_CONFIG, Defaults.defaultConfig) ?: Defaults.defaultConfig
+        internal fun readConfig(context: Context): String {
+            val stored = context.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
+                    .getString(KEY_TOML_CONFIG, null)
+            return stored ?: Defaults.defaultConfig(context)
+        }
         private val runningManager get() = EasyTierVpnService.manager
 
         internal fun tileComponent(context: Context) = ComponentName(context, "com.limelight.utils.easytier.EasyTierTileService")

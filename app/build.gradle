@@ -212,20 +212,32 @@ android {
         }
     }
 
-    // 基于环境变量的可选签名配置（用于 CI 等环境）
-    def keystorePath = System.getenv("KEYSTORE_PATH")
-    def keystorePassword = System.getenv("KEYSTORE_PASSWORD")
-    def envKeyAlias = System.getenv("KEY_ALIAS")
-    def envKeyPassword = System.getenv("KEY_PASSWORD")
-    def hasSigningConfig = keystorePath != null && keystorePassword != null && envKeyAlias != null && envKeyPassword != null && new File(keystorePath).exists()
+    // 签名配置：环境变量优先（CI / 临时换 key），否则回落 local.properties（本机双击构建）。
+    // local.properties 和 .jks 都在 .gitignore 里，口令不进仓库；只设一部分变量时按字段各自回落。
+    // 两者都缺 → 不创建 signingConfigs.release，AGP 产出 -unsigned 包，build-release.bat 会拦下。
+    def signProp = { String envName, String propName ->
+        def value = System.getenv(envName)
+        if (value == null || value.trim().isEmpty()) {
+            value = localProperties.getProperty(propName)
+        }
+        return (value == null || value.trim().isEmpty()) ? null : value.trim()
+    }
+    def keystorePath = signProp("KEYSTORE_PATH", "storeFile")
+    def keystorePassword = signProp("KEYSTORE_PASSWORD", "storePassword")
+    def signingKeyAlias = signProp("KEY_ALIAS", "keyAlias")
+    // PKCS12 的 store 与 key 口令通常同值，local.properties 里可以只写 storePassword。
+    def signingKeyPassword = signProp("KEY_PASSWORD", "keyPassword") ?: keystorePassword
+    def hasSigningConfig = keystorePath != null && keystorePassword != null &&
+            signingKeyAlias != null && signingKeyPassword != null &&
+            new File(keystorePath).exists()
 
     signingConfigs {
         if (hasSigningConfig) {
             release {
                 storeFile file(keystorePath)
                 storePassword keystorePassword
-                keyAlias envKeyAlias
-                keyPassword envKeyPassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
             }
         }
     }

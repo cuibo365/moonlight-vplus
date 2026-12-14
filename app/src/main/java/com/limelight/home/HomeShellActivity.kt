@@ -79,7 +79,10 @@ class HomeShellActivity : ThemedComponentActivity() {
                 var signedIn by rememberSaveable {
                     mutableStateOf(LoginSession.isSignedIn(context))
                 }
-                var draft by remember { mutableStateOf(LoginSession.draft(context)) }
+                // Null until something has been saved: the form then starts blank instead of
+                // showing the shipped template. After a sign-out it holds the network that is
+                // still configured, so signing back in is one tap rather than five fields.
+                var draft by remember { mutableStateOf(LoginSession.savedDraft(context)) }
                 var busy by remember { mutableStateOf(false) }
                 var signingOut by remember { mutableStateOf(false) }
 
@@ -125,13 +128,13 @@ class HomeShellActivity : ThemedComponentActivity() {
                                 .show()
                             return@launch
                         }
-                        draft = submitted
                         // Editing the network while an instance is running would be silently
                         // ignored, because the service refuses a second start. Tear it down first.
                         if (EasyTierVpnService.isRequested) {
                             withContext(Dispatchers.IO) { EasyTierVpnService.stop() }
                         }
                         signedIn = true
+                        draft = submitted
                         val consent = VpnService.prepare(context)
                         if (consent == null) {
                             busy = false
@@ -151,7 +154,7 @@ class HomeShellActivity : ThemedComponentActivity() {
                         scope.launch {
                             withContext(Dispatchers.IO) { EasyTierVpnService.stop() }
                             LoginSession.signOut(context)
-                            draft = LoginSession.draft(context)
+                            draft = LoginSession.savedDraft(context)
                             signedIn = false
                             signingOut = false
                         }
@@ -165,7 +168,11 @@ class HomeShellActivity : ThemedComponentActivity() {
                         onSignOut = signOut
                     )
                 } else {
-                    LoginScreen(prefill = draft, busy = busy, onSubmit = submit)
+                    LoginScreen(
+                        busy = busy,
+                        onSubmit = submit,
+                        prefill = draft ?: LoginDraft()
+                    )
                 }
             }
         }
