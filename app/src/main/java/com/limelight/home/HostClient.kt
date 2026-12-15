@@ -16,6 +16,8 @@ import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.utils.ServerHelper
+import com.limelight.utils.easytier.EasyTierTunnelMode
+import com.limelight.utils.easytier.LanDirectForwards
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -130,13 +132,12 @@ internal class HostClient(private val activity: Activity) {
      */
     suspend fun resolve(peer: PeerDevice): ComputerDetails? = try {
         withContext(Dispatchers.IO) {
-            val ip = peer.virtualIp
-            val port = ip?.let { discover(it)?.httpPort ?: pickHttpPort(it) }
-            if (ip == null || port == null) {
+            val tunnel = peer.virtualIp?.let { addressFor(it) }
+            if (tunnel == null) {
                 null
             } else {
                 val details = ComputerDetails().apply {
-                    manualAddress = ComputerDetails.AddressTuple(ip, port)
+                    manualAddress = tunnel
                 }
                 if (binder().addComputerBlocking(details)) details else null
             }
@@ -144,6 +145,23 @@ internal class HostClient(private val activity: Activity) {
     } catch (failure: Exception) {
         null
     }
+
+    /**
+     * The address Moonlight should use for a peer.
+     *
+     * TUN mode routes the virtual IP itself: discovery gives the GameStream HTTP port, with a
+     * direct TCP probe for stock Sunshine. no-TUN mode has no route to the virtual IP, so the
+     * peer must be reached through its loopback lease: [LanDirectForwards.prepare] patches the
+     * discovery forward, asks 12011 for the Web UI port, appends the GameStream forwards and
+     * returns `127.0.0.X:httpPort`.
+     */
+    private suspend fun addressFor(ip: String): ComputerDetails.AddressTuple? =
+        if (EasyTierTunnelMode.isTunEnabled(appContext)) {
+            val port = discover(ip)?.httpPort ?: pickHttpPort(ip)
+            if (port == null) null else ComputerDetails.AddressTuple(ip, port)
+        } else {
+            LanDirectForwards.prepare(appContext, ip)
+        }
 
     /**
      * Asks the peer's discovery service where its Sunshine lives.
@@ -408,9 +426,10 @@ internal class HostClient(private val activity: Activity) {
         withContext(Dispatchers.IO) {
             val manager = binder()
             val ip = peer.virtualIp
+            val lease = ip?.let { LanDirectForwards.existingLease(appContext, it) }
             val database = ComputerDatabaseManager(appContext)
             val target = try {
-                database.getAllComputers().firstOrNull { it.matchesAddress(ip) }
+                database.getAllComputers().firstOrNull { it.matchesAddress(ip) || it.matchesAddress(lease) }
             } finally {
                 database.close()
             }

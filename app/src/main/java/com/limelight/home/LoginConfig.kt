@@ -6,6 +6,7 @@ import com.limelight.R
 import com.limelight.utils.easytier.MAX_DEVICE_NAME
 import com.limelight.utils.easytier.EasyTierController
 import com.limelight.utils.easytier.EasyTierTomlCodec
+import com.limelight.utils.easytier.EasyTierTunnelMode
 import com.limelight.utils.easytier.defaultDeviceName
 
 /**
@@ -27,6 +28,8 @@ internal data class LoginDraft(
     val networkName: String = "",
     val networkSecret: String = "",
     val virtualIp: String = "",
+    /** True (default) = TUN/VpnService; false = no-TUN with loopback port forwards. */
+    val tunMode: Boolean = true,
 )
 
 internal enum class LoginError(@StringRes val messageRes: Int) {
@@ -112,6 +115,7 @@ internal object LoginSession {
             networkName = config.networkName,
             networkSecret = config.networkSecret,
             virtualIp = config.ipv4,
+            tunMode = EasyTierTunnelMode.isTunEnabled(context),
         )
     }
 
@@ -140,6 +144,7 @@ internal object LoginSession {
                 EasyTierTomlCodec.build(merged, defaultDeviceName(context))
             )
             .putBoolean(KEY_SIGNED_IN, true)
+            .putBoolean(EasyTierTunnelMode.KEY_TUN_MODE, draft.tunMode)
             .commit()
     }
 

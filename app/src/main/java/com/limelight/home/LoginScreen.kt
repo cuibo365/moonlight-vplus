@@ -3,6 +3,7 @@ package com.limelight.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -29,6 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,6 +86,7 @@ internal fun LoginScreen(
     var networkName by rememberSaveable { mutableStateOf(prefill.networkName) }
     var networkSecret by rememberSaveable { mutableStateOf(prefill.networkSecret) }
     var virtualIp by rememberSaveable { mutableStateOf(prefill.virtualIp) }
+    var tunMode by rememberSaveable { mutableStateOf(prefill.tunMode) }
     var secretVisible by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -98,7 +101,7 @@ internal fun LoginScreen(
         if (deviceName != effectiveName) {
             deviceName = effectiveName
         }
-        val draft = LoginDraft(effectiveName, node, networkName, networkSecret, virtualIp).normalized()
+        val draft = LoginDraft(effectiveName, node, networkName, networkSecret, virtualIp, tunMode = tunMode).normalized()
         val failure = draft.validate()
         if (failure != null) {
             error = failure.messageRes
@@ -250,6 +253,32 @@ internal fun LoginScreen(
                     enabled = !busy,
                     onDone = submit
                 )
+
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.home_login_field_tun_mode),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.home_login_field_tun_mode_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = tunMode,
+                        onCheckedChange = { tunMode = it },
+                        enabled = !busy
+                    )
+                }
 
                 val failure = error
                 if (failure != null) {

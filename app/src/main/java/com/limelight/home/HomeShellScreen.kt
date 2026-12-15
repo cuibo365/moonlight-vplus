@@ -67,6 +67,8 @@ import com.limelight.preferences.StreamSettings
 import com.limelight.utils.easytier.EasyTierConfigUiState
 import com.limelight.utils.easytier.EasyTierController
 import com.limelight.utils.easytier.EasyTierTomlCodec
+import com.limelight.utils.easytier.EasyTierTunnelMode
+import com.limelight.utils.easytier.LanDirectForwards
 import com.limelight.utils.easytier.defaultDeviceName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -181,7 +183,11 @@ internal fun HomeShellScreen(
             }
             editStatus = context.getString(R.string.home_edit_restarting)
             withContext(Dispatchers.IO) { EasyTierVpnService.stop() }
-            val consent = VpnService.prepare(context)
+            val consent = if (EasyTierTunnelMode.isTunEnabled(context)) {
+                VpnService.prepare(context)
+            } else {
+                null
+            }
             if (consent == null) {
                 EasyTierVpnService.requestStart(context)
             } else {
@@ -208,7 +214,14 @@ internal fun HomeShellScreen(
     }
     LaunchedEffect(json) {
         val fresh = snapshot ?: return@LaunchedEffect
-        roster = withContext(Dispatchers.IO) { DeviceRegistry.record(context, fresh.peers) }
+        // In no-TUN mode every online peer needs its discovery forward (and cached GameStream
+        // forwards) patched into the running instance, otherwise its loopback lease is closed.
+        roster = withContext(Dispatchers.IO) {
+            if (!EasyTierTunnelMode.isTunEnabled(context)) {
+                LanDirectForwards.sync(context, fresh)
+            }
+            DeviceRegistry.record(context, fresh.peers)
+        }
     }
 
     val rows = remember(snapshot, roster) {

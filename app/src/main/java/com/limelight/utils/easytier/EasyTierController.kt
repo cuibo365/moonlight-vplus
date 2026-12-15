@@ -1128,7 +1128,30 @@ class EasyTierController(
         internal fun readConfig(context: Context): String {
             val stored = context.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
                     .getString(KEY_TOML_CONFIG, null)
-            return stored ?: Defaults.defaultConfig(context)
+            return applyTunMode(
+                    stored ?: Defaults.defaultConfig(context),
+                    EasyTierTunnelMode.isTunEnabled(context)
+            )
+        }
+
+        /** Applies the sign-in TUN switch to a TOML document without rewriting it on disk. */
+        internal fun applyTunMode(toml: String, tunEnabled: Boolean): String =
+                if (tunEnabled) withTun(toml) else withNoTun(toml)
+
+        /** Removes any `no_tun` flag so the core creates a TUN device again. */
+        internal fun withTun(toml: String): String =
+                toml.replace(Regex("(?m)^\\s*no_tun\\s*=.*\\R?"), "")
+
+        /** Forces `no_tun = true` on a stored TOML that predates the no-TUN switch. */
+        internal fun withNoTun(toml: String): String {
+            val existing = Regex("(?m)^\\s*no_tun\\s*=.*$").find(toml)
+            if (existing != null) return toml.replaceRange(existing.range, "no_tun = true")
+            val flags = Regex("(?m)^\\s*\\[flags\\]\\s*$").find(toml)
+            return if (flags != null) {
+                toml.replaceRange(flags.range, flags.value + "\nno_tun = true")
+            } else {
+                toml.trimEnd() + "\n\n[flags]\nno_tun = true\n"
+            }
         }
         private val runningManager get() = EasyTierVpnService.manager
 

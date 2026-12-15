@@ -153,6 +153,8 @@ internal object EasyTierTomlCodec {
         // These four are always written out, even at EasyTier's own default: the panel can toggle
         // them, so the document must say what the user chose instead of leaving it to a default.
         sb.append("private_mode = ").append(config.privateMode).append("\n")
+        // `no_tun` is not stored here: it is applied at read time according to the sign-in TUN
+        // switch (EasyTierController.readConfig), so switching the mode never needs a rewrite.
         sb.append("disable_relay_data = ").append(config.disableRelayData).append("\n")
         sb.append("relay_all_peer_rpc = ").append(config.relayAllPeerRpc).append("\n")
         sb.append("disable_upnp = ").append(config.disableUpnp).append("\n")

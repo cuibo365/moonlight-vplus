@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -16,9 +17,22 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.limelight.R
 import com.limelight.utils.easytier.EasyTierController
+import com.limelight.utils.easytier.EasyTierTunnelMode
+import com.limelight.utils.easytier.LanDirectForwards
 
+/**
+ * Hosts the running EasyTier instance in both transport modes.
+ *
+ *  - **TUN mode** (the default, chosen on the sign-in screen): a [VpnService] that establishes a
+ *    TUN device and hands its fd to EasyTier via [EasyTierJNI.setTunFd]; peers are reached at
+ *    their virtual IPs directly.
+ *  - **no-TUN mode**: [EasyTierController.readConfig] adds `no_tun = true`, no TUN is created and
+ *    no VPN consent is requested; [LanDirectForwards] patches `127.0.0.X` port-forward rules into
+ *    the running instance so hosts stay reachable without the VPN interface.
+ */
 class EasyTierVpnService : VpnService() {
     private var tunnel: ParcelFileDescriptor? = null
+    private var tunnelMode: Boolean = true
     private var session: Long? = null
     private var localManager: EasyTierManager? = null
 
@@ -33,15 +47,28 @@ class EasyTierVpnService : VpnService() {
                 getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(
                         CHANNEL, getString(R.string.easytier_tile_name), NotificationManager.IMPORTANCE_LOW))
             }
-            startForeground(0x4554, NotificationCompat.Builder(this, CHANNEL)
+            val tun = EasyTierTunnelMode.isTunEnabled(this)
+            tunnelMode = tun
+            val notification = NotificationCompat.Builder(this, CHANNEL)
                     .setSmallIcon(R.drawable.ic_easytier_tile).setContentTitle(getString(R.string.easytier_tile_name))
-                    .setContentText(getString(R.string.easytier_status_running)).setOngoing(true).setSilent(true).build())
+                    .setContentText(getString(R.string.easytier_status_running)).setOngoing(true).setSilent(true).build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification, foregroundType(tun))
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
             if (discardStaleStart(token, startId)) return START_NOT_STICKY
             if (session == token) return START_NOT_STICKY
             session = token
             sessions.attach(token, ::shutdown)
-            check(prepare(this) == null)
-            val network = EasyTierManager("Default", EasyTierController.readConfig(this), ::updateTunnel)
+            val network = if (tun) {
+                check(prepare(this) == null)
+                EasyTierManager("Default", EasyTierController.readConfig(this), ::updateTunnel)
+            } else {
+                // A fresh native instance has none of the runtime port forwards yet.
+                LanDirectForwards.reset()
+                EasyTierManager("Default", EasyTierController.readConfig(this)) { _, _ -> true }
+            }
             localManager = network
             network.start()
             check(network.isRunning)
@@ -54,6 +81,13 @@ class EasyTierVpnService : VpnService() {
         }
         return START_NOT_STICKY
     }
+
+    private fun foregroundType(tun: Boolean): Int =
+        if (tun && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        }
 
     private fun discardStaleStart(token: Long, startId: Int): Boolean {
         val current = requested.value
@@ -126,8 +160,12 @@ class EasyTierVpnService : VpnService() {
     }
 
     private fun releaseSession(): Boolean {
-        closeDescriptor(tunnel)
-        tunnel = null
+        if (tunnelMode) {
+            closeDescriptor(tunnel)
+            tunnel = null
+        } else {
+            LanDirectForwards.reset()
+        }
         if (manager === localManager) manager = null
         if (localManager?.stop() == false) return false
         sessions.finish(session)
@@ -172,6 +210,7 @@ class EasyTierVpnService : VpnService() {
     }
 
     companion object {
+        private const val NOTIFICATION_ID = 0x4554
         private const val SESSION = "et_session"
         private const val CHANNEL = "easytier_vpn"
         private val sessions = EasyTierSessions()
@@ -187,7 +226,7 @@ class EasyTierVpnService : VpnService() {
         internal fun requestStart(context: Context): Long? {
             val token = sessions.request() ?: return null
             return try {
-                if (prepare(context) != null) {
+                if (EasyTierTunnelMode.isTunEnabled(context) && VpnService.prepare(context) != null) {
                     sessions.finish(token)
                     Toast.makeText(context, R.string.easytier_tile_needs_consent, Toast.LENGTH_LONG).show()
                     return null
@@ -196,7 +235,7 @@ class EasyTierVpnService : VpnService() {
                 token
             } catch (failure: RuntimeException) {
                 sessions.finish(token)
-                Log.w(CHANNEL, "VPN service unavailable", failure)
+                Log.w(CHANNEL, "Service unavailable", failure)
                 Toast.makeText(context, R.string.easytier_start_failed, Toast.LENGTH_LONG).show()
                 null
             }

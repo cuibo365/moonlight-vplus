@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URL
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
@@ -73,11 +74,25 @@ internal object SunshineDiscovery {
         networkName: String,
         networkSecret: String,
     ): SunshineEndpoint? = withContext(Dispatchers.IO) {
+        parse(host, fetch(host, networkName, networkSecret))
+    }
+
+    /**
+     * Blocking variant for `LanDirectRuntime.connect()`, which runs on its own worker thread and
+     * cannot suspend. Same request and same parsing as [find].
+     */
+    fun findBlocking(
+        host: String,
+        networkName: String,
+        networkSecret: String,
+    ): SunshineEndpoint? = parse(host, fetch(host, networkName, networkSecret))
+
+    private fun fetch(host: String, networkName: String, networkSecret: String): String? {
         if (host.isEmpty() || networkName.isEmpty()) {
-            return@withContext null
+            return null
         }
-        val body = try {
-            val connection = URL("http://$host:$PORT/sunshine").openConnection() as HttpURLConnection
+        return try {
+            val connection = URL("http://$host:$PORT/sunshine").openConnection(Proxy.NO_PROXY) as HttpURLConnection
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS
             connection.setRequestProperty("Authorization", basic(networkName, networkSecret))
@@ -98,10 +113,12 @@ internal object SunshineDiscovery {
             // up; both are normal, the caller degrades to manual pairing.
             null
         }
+    }
 
-        val json = body?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@withContext null
-        val (scheme, webPort) = parseWebUi(json.optString("webui_url")) ?: return@withContext null
-        SunshineEndpoint(
+    private fun parse(host: String, body: String?): SunshineEndpoint? {
+        val json = body?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
+        val (scheme, webPort) = parseWebUi(json.optString("webui_url")) ?: return null
+        return SunshineEndpoint(
             host = host,
             scheme = scheme,
             webPort = webPort,

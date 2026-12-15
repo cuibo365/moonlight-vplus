@@ -179,6 +179,8 @@
     <string name="home_login_field_ip">虚拟 IP</string>
     <string name="home_login_field_ip_hint">各设备需在同一网段且互不相同。</string>
     <string name="home_login_field_ip_placeholder">例如 10.126.126.5</string>
+    <string name="home_login_field_tun_mode">TUN 模式</string>
+    <string name="home_login_field_tun_mode_hint">开：使用 VPN 网卡（需要授权并显示 VPN 图标）；关：通过本机端口转发连接对端，不建 VPN。</string>
     <string name="home_login_password_show">显示</string>
     <string name="home_login_password_hide">隐藏</string>
     <string name="home_login_action_connect">连接</string>

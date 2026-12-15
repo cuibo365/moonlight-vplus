@@ -179,6 +179,8 @@
     <string name="home_login_field_ip">Virtual IP</string>
     <string name="home_login_field_ip_hint">Same subnet on every device, but each device needs its own address.</string>
     <string name="home_login_field_ip_placeholder">e.g. 10.126.126.5</string>
+    <string name="home_login_field_tun_mode">TUN mode</string>
+    <string name="home_login_field_tun_mode_hint">On: use a VPN interface (asks for VPN permission). Off: reach peers through loopback port forwards without a VPN.</string>
     <string name="home_login_password_show">Show</string>
     <string name="home_login_password_hide">Hide</string>
     <string name="home_login_action_connect">Connect</string>

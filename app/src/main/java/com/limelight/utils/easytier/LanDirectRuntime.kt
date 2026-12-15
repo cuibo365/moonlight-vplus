@@ -12,6 +12,8 @@ import com.easytier.jni.StrictEasyTierJNI
 import com.limelight.BuildConfig
 import com.limelight.LimeLog
 import com.limelight.binding.PlatformBinding
+import com.limelight.home.LoginSession
+import com.limelight.home.SunshineDiscovery
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
 import kotlinx.coroutines.CoroutineScope
@@ -57,13 +59,22 @@ internal object LanDirectRuntime {
         override fun close() = releaseUse(this)
     }
 
-    private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
-                              val instance: String, val credentialFile: AtomicFile, val network: Network,
-                              val socketFactory: SSLSocketFactory) {
+    private data class Active(
+        val enrollment: LanEnrollmentRecord,
+        val hostCert: X509Certificate,
+        val instance: String,
+        val credentialFile: AtomicFile,
+        val network: Network,
+        val socketFactory: SSLSocketFactory,
+        /** This host's own `127.0.0.X` lease; forwards bind on it. */
+        val bindAddress: String,
+        /** The enrolled port, replaced by the discovered one before the instance is published. */
+        val enrolledPort: Int,
+    ) {
         @Volatile var retired = false
         var pendingOpens = 0
         val owners = LanDirectOwners<Use>()
-        val port: Int get() = enrollment.httpPort
+        @Volatile var port: Int = enrolledPort
     }
 
     // Keep one native instance alive across several native NAT-probing retries.
@@ -71,6 +82,15 @@ internal object LanDirectRuntime {
     private const val PREFLIGHT_TIMEOUT_MS = 20_000L
     private const val ROUTE_POLL_INTERVAL_MS = 300L
     private const val SOCKET_TIMEOUT_MS = 1_000
+    // How long the discovery forward may take to answer through a freshly built tunnel. Punching can
+    // take a while, and only a direct route makes discovery reachable at all.
+    private const val DISCOVERY_TIMEOUT_MS = 30_000L
+    // A preflight only warms the instance; it must not eat the user's connect budget.
+    private const val PREFLIGHT_DISCOVERY_TIMEOUT_MS = 8_000L
+    private const val DISCOVERY_POLL_INTERVAL_MS = 300L
+    // Give up on discovery this many probes after seeing a direct host route: a peer without our
+    // service answers nothing, and its GameStream ports then come from the enrollment record.
+    private const val DISCOVERY_PROBES_BEFORE_FALLBACK = 3
     private const val LAUNCH_CLAIM_TIMEOUT_MS = 30_000L
     private const val EXTRA_LAUNCH_CLAIM = "com.limelight.extra.DIRECT_LAUNCH_CLAIM"
     private val lock = Any()
@@ -124,7 +144,7 @@ internal object LanDirectRuntime {
         val path = active ?: return null
         if (path.retired || path.enrollment.hostUuid != host.uuid || path.hostCert != host.serverCert ||
             (instance != null && path.instance != instance)) return null
-        return ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, path.port)
+        return ComputerDetails.AddressTuple(path.bindAddress, path.port)
     }
 
     fun hasLaunchClaim(intent: Intent): Boolean = intent.hasExtra(EXTRA_LAUNCH_CLAIM)
@@ -154,7 +174,7 @@ internal object LanDirectRuntime {
         synchronized(publicationLock) {
             val path = active ?: return@synchronized null
             if (path.retired || path.enrollment.hostUuid != uuid ||
-                address != LanDirectConfig.LOOPBACK || path.port != port) return@synchronized null
+                address != path.bindAddress || path.port != port) return@synchronized null
             val claim = intent.getStringExtra(EXTRA_LAUNCH_CLAIM) ?: return@synchronized null
             path.owners.claim(claim)
         }
@@ -192,7 +212,7 @@ internal object LanDirectRuntime {
         val network = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return false
         return try {
             hasNonOverlappingNetwork(connectivity, network, path.enrollment.clientVirtualIpv4) &&
-                hasDirectRoute(path) && acceptsPinnedHost(path.socketFactory, path.port) &&
+                hasDirectRoute(path) && acceptsPinnedHost(path.socketFactory, path.bindAddress, path.port) &&
                 owns(use) && LanEnrollmentNetwork.activeNetwork(connectivity) == network && hasDirectRoute(path)
         } catch (_: Exception) {
             false
@@ -219,6 +239,8 @@ internal object LanDirectRuntime {
             val crypto = PlatformBinding.getCryptoProvider(application)
             val record = LanEnrollmentStore.read(application, hostUuid, hostCert, crypto.getClientCertificate())
                 ?: return@synchronized Result.Failed
+            // Stable per host: Moonlight remembers the address it streamed from.
+            val bindAddress = LanDirectLoopbacks.address(application, record.hostUuid)
             val pin = LanEnrollmentProof.decodeHex(record.hostCertificateSha256)
             val tls = EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
             try {
@@ -227,9 +249,9 @@ internal object LanDirectRuntime {
                 val current = active ?: warmed
                 if (current != null && !current.retired && current.enrollment == record && current.hostCert == hostCert &&
                     current.network == attemptNetwork && hasDirectRoute(current) &&
-                    acceptsPinnedHost(tls.context.socketFactory, current.port) &&
+                    acceptsPinnedHost(tls.context.socketFactory, current.bindAddress, current.port) &&
                     LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && hasDirectRoute(current)) {
-                    val result = Result.Connected(throughDirectConnection(host, current.port), current.instance)
+                    val result = Result.Connected(throughDirectConnection(host, current.bindAddress, current.port), current.instance)
                     return@synchronized publishIfCurrent(attempt) {
                         if (current.retired) Result.Failed else {
                             if (!attempt.preflight) {
@@ -250,7 +272,8 @@ internal object LanDirectRuntime {
                 }
                 val instance = "vplus-lan-${UUID.randomUUID()}"
                 val file = AtomicFile(File(application.noBackupFilesDir, "$instance-public-host.json"))
-                val path = Active(record, hostCert, instance, file, attemptNetwork, tls.context.socketFactory)
+                val path = Active(record, hostCert, instance, file, attemptNetwork,
+                    tls.context.socketFactory, bindAddress, record.httpPort)
                 var startAttempted = false
                 try {
                     val publicKey = Base64.toBase64String(LanEnrollmentProof.decodeHex(record.hostPublicKeyHex))
@@ -264,16 +287,24 @@ internal object LanDirectRuntime {
                         throw e
                     }
                     val started = LanEnrollmentStore.withPrivateKey(application, record) { privateKey ->
-                        val config = LanDirectConfig.render(instance, record, privateKey, file.baseFile.absolutePath)
+                        val config = LanDirectConfig.renderBootstrap(
+                            instance, record, privateKey, file.baseFile.absolutePath, bindAddress)
                         if (attempt.shouldStop()) return@withPrivateKey false
                         startAttempted = true
                         StrictEasyTierJNI.runNetworkInstance(config) == 0
                     }
                     if (!started) return@synchronized Result.Failed
+                    // Two-phase forwards: the tunnel now answers discovery on 12011, and the Web UI
+                    // port it reports is the only authoritative number — every GameStream port and
+                    // the PIN-pairing endpoints derive from it. Patching keeps the tunnels alive.
+                    val webUiPort = awaitSunshineWebUiPort(application, path, connectivity, attemptNetwork, attempt)
+                        ?: return@synchronized Result.Failed
+                    if (!applyForwardPatch(path, webUiPort)) return@synchronized Result.Failed
+                    path.port = LanDirectConfig.httpPortFor(webUiPort)
                     if (!awaitPinnedHost(tls.context.socketFactory, path, connectivity, attemptNetwork, attempt)) {
                         return@synchronized Result.Failed
                     }
-                    val result = Result.Connected(throughDirectConnection(host, path.port), path.instance)
+                    val result = Result.Connected(throughDirectConnection(host, path.bindAddress, path.port), path.instance)
                     publishIfCurrent(attempt) {
                         if (attempt.preflight) {
                             warmed = path
@@ -332,7 +363,7 @@ internal object LanDirectRuntime {
                 warmed?.takeIf { it.instance == connection.instance && !it.retired &&
                     it.network == network && hasDirectRoute(it) }
             } ?: return false
-            if (!acceptsPinnedHost(path.socketFactory, path.port)) return false
+            if (!acceptsPinnedHost(path.socketFactory, path.bindAddress, path.port)) return false
             synchronized(lock) { warmed === path && !path.retired && hasDirectRoute(path) }
         } catch (_: Exception) {
             false
@@ -408,15 +439,99 @@ internal object LanDirectRuntime {
         try { StrictEasyTierJNI.deleteNetworkInstance(instance) == 0 }
         catch (_: Exception) { false } catch (_: LinkageError) { false }
 
-    private fun throughDirectConnection(host: ComputerDetails, port: Int): ComputerDetails =
+    private fun throughDirectConnection(host: ComputerDetails, bindAddress: String, port: Int): ComputerDetails =
         ComputerDetails(host).apply {
-            val selected = ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, port)
+            val selected = ComputerDetails.AddressTuple(bindAddress, port)
             state = ComputerDetails.State.ONLINE
             pairState = PairingManager.PairState.PAIRED
             activeAddress = selected
             availableAddresses = arrayListOf(selected)
             httpsPort = port + LanDirectConfig.HTTPS_OFFSET
         }
+
+    /**
+     * Asks the discovery forward on [LanDirectConfig.DISCOVERY_PORT] for Sunshine's Web UI port.
+     *
+     * Discovery reports the Web UI port itself, not the GameStream HTTP port; the enrolled
+     * `httpPort` is only a snapshot taken at pairing time. The instance therefore starts with just
+     * the discovery forward and learns the real base here — see [LanDirectConfig.HTTP_OFFSET] for
+     * how everything else derives from it.
+     *
+     * Returns null only when the attempt was cancelled or the network changed; a peer that never
+     * answers (stock Sunshine, or our service not deployed) falls back to the enrolled port.
+     */
+    private fun awaitSunshineWebUiPort(
+        context: Context,
+        path: Active,
+        connectivity: ConnectivityManager,
+        attemptNetwork: Network,
+        attempt: OpenAttempt,
+    ): Int? {
+        val record = path.enrollment
+        val secret = try {
+            LoginSession.draft(context).networkSecret
+        } catch (_: Exception) {
+            ""
+        }
+        val deadline = SystemClock.elapsedRealtime() +
+            if (attempt.preflight) PREFLIGHT_DISCOVERY_TIMEOUT_MS else DISCOVERY_TIMEOUT_MS
+        var probes = 0
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (attempt.shouldStop()) return null
+            if (LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
+                LimeLog.warning("EasyTier direct attempt stopped because the active network changed")
+                return null
+            }
+            if (probes > 0) {
+                val remaining = deadline - SystemClock.elapsedRealtime()
+                if (remaining <= 0) break
+                Thread.sleep(minOf(DISCOVERY_POLL_INTERVAL_MS, remaining))
+            }
+            probes++
+            val endpoint = try {
+                SunshineDiscovery.findBlocking(path.bindAddress, record.networkName, secret)
+            } catch (_: Exception) {
+                null
+            } catch (_: LinkageError) {
+                null
+            }
+            if (endpoint != null && endpoint.webPort in 7..65515) {
+                LimeLog.info("Sunshine discovery reports Web UI port ${endpoint.webPort} " +
+                    "(GameStream HTTP ${endpoint.httpPort})")
+                return endpoint.webPort
+            }
+            // Two silent probes on an already-direct route: this peer has no discovery service.
+            if (probes >= DISCOVERY_PROBES_BEFORE_FALLBACK && hasDirectRoute(path)) {
+                val derived = LanDirectConfig.webUiPortFor(record.httpPort)
+                LimeLog.info("Sunshine discovery is silent; deriving Web UI port $derived " +
+                    "from the enrolled HTTP port ${record.httpPort}")
+                return derived
+            }
+        }
+        val derived = LanDirectConfig.webUiPortFor(record.httpPort)
+        LimeLog.warning("Sunshine discovery did not answer; deriving Web UI port $derived " +
+            "from the enrolled HTTP port ${record.httpPort}")
+        return derived
+    }
+
+    /** Appends the eight Sunshine forwards for [webUiPort]; the instance keeps its peers. */
+    private fun applyForwardPatch(path: Active, webUiPort: Int): Boolean {
+        val json = try {
+            LanDirectConfig.forwardsJson(path.bindAddress, path.enrollment.hostVirtualIpv4, webUiPort)
+        } catch (e: Exception) {
+            LimeLog.warning("Could not build the port-forward patch: ${e.message}")
+            return false
+        }
+        return try {
+            val code = StrictEasyTierJNI.patchPortForwards(path.instance, json)
+            if (code != 0) LimeLog.warning("EasyTier rejected the port-forward patch: $code")
+            code == 0
+        } catch (_: Exception) {
+            false
+        } catch (_: LinkageError) {
+            false
+        }
+    }
 
     private fun awaitPinnedHost(socketFactory: SSLSocketFactory, path: Active,
                                 connectivity: ConnectivityManager, attemptNetwork: Network, attempt: OpenAttempt): Boolean {
@@ -446,7 +561,7 @@ internal object LanDirectRuntime {
                     sawDirectRoute = true
                     LimeLog.info("EasyTier observed a direct Sunshine route after ${elapsed}s")
                 }
-                if (SystemClock.elapsedRealtime() < deadline && acceptsPinnedHost(socketFactory, path.port) &&
+                if (SystemClock.elapsedRealtime() < deadline && acceptsPinnedHost(socketFactory, path.bindAddress, path.port) &&
                     LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && SystemClock.elapsedRealtime() < deadline &&
                     hasDirectRoute(path) && LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork &&
                     SystemClock.elapsedRealtime() < deadline) {
@@ -504,14 +619,13 @@ internal object LanDirectRuntime {
         return RouteObservation(peerConnected, hostRoute, directHostRoute)
     }
 
-    private fun acceptsPinnedHost(socketFactory: SSLSocketFactory, port: Int): Boolean {
+    private fun acceptsPinnedHost(socketFactory: SSLSocketFactory, bindAddress: String, port: Int): Boolean {
         return try {
-            val address = LanDirectConfig.LOOPBACK
             val httpsPort = port + LanDirectConfig.HTTPS_OFFSET
             Socket(Proxy.NO_PROXY).use { socket ->
-                socket.connect(InetSocketAddress(address, httpsPort), SOCKET_TIMEOUT_MS)
+                socket.connect(InetSocketAddress(bindAddress, httpsPort), SOCKET_TIMEOUT_MS)
                 socket.soTimeout = SOCKET_TIMEOUT_MS
-                (socketFactory.createSocket(socket, address, httpsPort, true) as SSLSocket).use { tls ->
+                (socketFactory.createSocket(socket, bindAddress, httpsPort, true) as SSLSocket).use { tls ->
                     tls.startHandshake()
                 }
             }

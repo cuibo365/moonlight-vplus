@@ -144,7 +144,7 @@ internal object LanEnrolledHostRoute {
             RouteEndpoint.fromLegacy(host.localAddress), RouteEndpoint.fromLegacy(host.ipv6Address)?.takeUnless { host.ipv6Disabled })
         val savedLan = host.savedRoutes.filter { RouteSource.LOCAL in it.sources || RouteSource.MDNS in it.sources }
         return (preferred + savedLan.map(HostRoute::endpoint)).distinct().mapNotNull { endpoint ->
-            if (endpoint.host == LanDirectConfig.LOOPBACK) return@mapNotNull null
+            if (LanDirectConfig.isDirectLoopback(endpoint.host)) return@mapNotNull null
             val route = known[endpoint] ?: return@mapNotNull null
             val httpsPort = route.httpsPort.takeIf { it in 1..65535 }
                 ?: (endpoint.httpPort + LanDirectConfig.HTTPS_OFFSET)

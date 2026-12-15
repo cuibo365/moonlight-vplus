@@ -1640,7 +1640,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         // address before an initial poll could leave the old card appearing online.
         val directHosts = (0 until pcGridAdapter.rawCount).mapNotNull { index ->
             val row = pcGridAdapter.getRawItem(index)
-            if (PcGridAdapter.isAddComputerCard(row) || row.details.activeAddress?.address != LanDirectConfig.LOOPBACK) null
+            if (PcGridAdapter.isAddComputerCard(row) ||
+                !LanDirectConfig.isDirectLoopback(row.details.activeAddress?.address)) null
             else row.details.uuid
         }
         directHosts.mapNotNull(binder::getComputerSnapshot).forEach(::updateComputer)

@@ -22,6 +22,7 @@ import com.easytier.jni.EasyTierVpnService
 import com.limelight.R
 import com.limelight.preferences.CrownTheme
 import com.limelight.ui.ThemedComponentActivity
+import com.limelight.utils.easytier.EasyTierTunnelMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,18 +106,27 @@ class HomeShellActivity : ThemedComponentActivity() {
                     }
                 }
 
+                // TUN mode asks for VpnService consent first; no-TUN mode starts straight away.
+                val launchTunnel: () -> Unit = {
+                    val consent = if (EasyTierTunnelMode.isTunEnabled(context)) {
+                        VpnService.prepare(context)
+                    } else {
+                        null
+                    }
+                    if (consent == null) {
+                        startTunnel(context)
+                    } else {
+                        vpnConsent.launch(consent)
+                    }
+                }
+
                 // Resume the network on entry. Runs once per process start (a rotation re-runs it,
                 // but by then the instance is already requested and this returns immediately).
                 LaunchedEffect(Unit) {
                     if (!signedIn || EasyTierVpnService.isRequested) {
                         return@LaunchedEffect
                     }
-                    val consent = VpnService.prepare(context)
-                    if (consent == null) {
-                        startTunnel(context)
-                    } else {
-                        vpnConsent.launch(consent)
-                    }
+                    launchTunnel()
                 }
 
                 val submit: (LoginDraft) -> Unit = { submitted ->
@@ -135,7 +145,7 @@ class HomeShellActivity : ThemedComponentActivity() {
                         }
                         signedIn = true
                         draft = submitted
-                        val consent = VpnService.prepare(context)
+                        val consent = if (submitted.tunMode) VpnService.prepare(context) else null
                         if (consent == null) {
                             busy = false
                             startTunnel(context)
@@ -180,11 +190,8 @@ class HomeShellActivity : ThemedComponentActivity() {
 }
 
 /**
- * Starts the tunnel through the shared EasyTier service.
- *
- * Callers must have consent already: either [VpnService.prepare] returned null (still granted) or
- * the consent dialog came back with RESULT_OK. Requesting before that would just make
- * [EasyTierVpnService.requestStart] bail out with its own toast, so the ordering lives here.
+ * Starts the EasyTier instance through the shared service. Callers must already hold VpnService
+ * consent when TUN mode is selected (or the service will refuse without the dialog).
  */
 private fun startTunnel(activity: Activity) {
     EasyTierVpnService.requestStart(activity)

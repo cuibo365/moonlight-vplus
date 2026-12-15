@@ -16,6 +16,7 @@
         tools:ignore="ForegroundServicesPolicy" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -458,11 +459,11 @@
             </intent-filter>
         </service>
 
-        <!-- User-authorized VPNs qualify for systemExempted via the ACTIVATE_VPN app op. -->
+        <!-- TUN mode is a user-authorized VpnService (systemExempted); no-TUN runs as dataSync. -->
         <service
             android:name="com.easytier.jni.EasyTierVpnService"
             tools:ignore="ForegroundServicePermission"
-            android:foregroundServiceType="systemExempted"
+            android:foregroundServiceType="systemExempted|dataSync"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:exported="false">
             <intent-filter>
