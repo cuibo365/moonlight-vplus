@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Floating entry for the legacy (Axi) menu replica -->
+    <string name="axi_menu_fab">Legacy menu</string>
+
+    <!-- Right sidebar -->
+    <string name="axi_menu_action">Actions</string>
+    <string name="axi_menu_keyboard">Keyboard</string>
+    <string name="axi_menu_desktop">Desktop</string>
+    <string name="axi_menu_windows">All windows</string>
+
+    <!-- Header -->
+    <string name="axi_menu_title">Features &amp; controls</string>
+    <string name="axi_menu_subtitle">(this session only)</string>
+
+    <!-- Action grid, row 1 -->
+    <string name="axi_menu_disconnect">Disconnect</string>
+    <string name="axi_menu_exit">Exit stream</string>
+    <string name="axi_menu_rotate">Rotate screen</string>
+    <string name="axi_menu_perf">Performance</string>
+
+    <!-- Action grid, row 2 -->
+    <string name="axi_menu_vgamepad">Virtual pad</string>
+    <string name="axi_menu_vkeys">Virtual keys</string>
+    <string name="axi_menu_full_keyboard">Full keyboard</string>
+    <string name="axi_menu_screen_zoom">Screen zoom</string>
+
+    <!-- Action grid, row 3 -->
+    <string name="axi_menu_display">Display</string>
+    <string name="axi_menu_mic">Microphone</string>
+    <string name="axi_menu_virtual_mouse">Virtual mouse</string>
+    <string name="axi_menu_gamepad_mouse">Pad mouse/keys</string>
+
+    <!-- Feature list -->
+    <string name="axi_menu_features">More features</string>
+    <string name="axi_menu_touch">Mouse &amp; touch</string>
+    <string name="axi_menu_quick">Shortcuts</string>
+    <string name="axi_menu_vgamepad_keys">Virtual pad &amp; keys</string>
+    <string name="axi_menu_display_group">Display</string>
+    <string name="axi_menu_peripherals">Peripherals</string>
+    <string name="axi_menu_file_transfer">File transfer</string>
+    <string name="axi_menu_audio_rumble">Audio rumble</string>
+    <string name="axi_menu_touch_sensitivity">Touch sensitivity</string>
+    <string name="axi_menu_misc">Misc</string>
+
+    <!-- Sub-page container -->
+    <string name="axi_menu_back">Back</string>
+    <string name="axi_menu_todo_title">Not wired up yet</string>
+    <string name="axi_menu_todo_body">This sub-page is a placeholder in the replica container. Feature status and the implementation plan are tracked in docs/axi-game-menu-todo.md.</string>
+    <string name="axi_menu_todo_toast">Not implemented yet</string>
+
+    <!-- Mouse &amp; touch sub-page (Axi GameListMouseFragment / mouse_model_names_axi) -->
+    <string name="axi_touch_mode_multi">Multi-touch mode</string>
+    <string name="axi_touch_mode_mouse">Normal mouse mode</string>
+    <string name="axi_touch_mode_trackpad">Trackpad mode</string>
+    <string name="axi_touch_mode_disabled">Disable mouse/touch</string>
+    <string name="axi_touch_mode_swap">Normal mouse (swap buttons)</string>
+    <string name="axi_touch_mode_trackpad_move">Trackpad (move only)</string>
+    <string name="axi_touch_mode_trackpad_click">Trackpad (move + left click)</string>
+    <string name="axi_touch_mode_trackpad_gesture">Trackpad (multi-gesture)</string>
+    <string name="axi_touch_mode_native">vplus native mouse mode</string>
+    <string name="axi_touch_mode_ds5">vplus DS5 touchpad</string>
+    <string name="axi_touch_local_mouse">Switch local mouse (external physical mouse required)</string>
+    <string name="axi_touch_desktop_mouse">Remote-desktop mouse mode (normal mouse mode required)</string>
+    <string name="axi_touch_cursor_toggle">Show/hide host mouse cursor</string>
+
+    <!-- Shortcuts sub-page -->
+    <string name="axi_quick_title">Shortcuts (long-press italic entries to delete)</string>
+    <string name="axi_quick_add">New</string>
+    <string name="axi_quick_edit_title">Set shortcut</string>
+    <string name="axi_quick_clear">Clear</string>
+    <string name="axi_quick_save">Save</string>
+    <string name="axi_quick_name_label">Key name</string>
+    <string name="axi_quick_name_hint">Enter a short name</string>
+    <string name="axi_quick_value_label">Key combination</string>
+    <string name="axi_quick_value_hint">Pick 1–5 keys</string>
+    <string name="axi_quick_group_keyboard">Full keyboard</string>
+    <string name="axi_quick_group_numpad">Numpad</string>
+    <string name="axi_quick_name_required">Please enter a key name</string>
+    <string name="axi_quick_keys_required">Please pick at least one key</string>
+    <string name="axi_quick_max_keys">Up to 5 keys</string>
+    <string name="axi_quick_save_failed">Failed to save shortcut</string>
+    <string name="axi_quick_delete_confirm">Delete this shortcut?</string>
+    <string name="axi_quick_delete">Delete</string>
+    <string name="axi_quick_cancel">Cancel</string>
+
+    <!-- Touch sensitivity sub-page (Axi dialog_game_menu_touch) -->
+    <string name="axi_touch_sens_reset">Reset</string>
+    <string name="axi_touch_sens_multi_title">Multi-touch sensitivity</string>
+    <string name="axi_touch_sens_persist_note">Saved to disk and kept permanently</string>
+    <string name="axi_touch_sens_switch_enable">Sensitivity on</string>
+    <string name="axi_touch_sens_switch_center">Auto recenter</string>
+    <string name="axi_touch_sens_switch_global">Apply globally</string>
+    <string name="axi_touch_sens_touchpad_mode_title">Trackpad mode sensitivity (always enabled, no switch)</string>
+    <string name="axi_touch_sens_touchpad_widget_title">Touchpad widget sensitivity (always enabled, no switch)</string>
+    <string name="axi_touch_sens_gamepad_mouse_title">Pad-mouse mode pointer sensitivity</string>
+    <string name="axi_touch_sens_virtual_wheel_title">Virtual mouse wheel distance</string>
+    <string name="axi_touch_sens_external_touchpad_title">External touchpad sensitivity</string>
+    <string name="axi_touch_sens_x_axis">X axis: %1$d%%</string>
+    <string name="axi_touch_sens_y_axis">Y axis: %1$d%%</string>
+    <string name="axi_touch_sens_sensitivity">Sensitivity: %1$d%%</string>
+    <string name="axi_touch_sens_distance">Distance: %1$d</string>
+    <string name="axi_touch_sens_wheel_speed">Wheel speed: %1$d</string>
+
+    <!-- Legacy (Axi) performance overlay, text taken from that APK -->
+    <string name="axi_perf_title">Performance</string>
+    <string name="axi_perf_resolution">Resolution</string>
+    <string name="axi_perf_codec">Codec</string>
+    <string name="axi_perf_target_bitrate">Target bitrate</string>
+    <string name="axi_perf_target_fps">Target FPS</string>
+    <string name="axi_perf_live_fps">Live FPS</string>
+    <string name="axi_perf_video_bitrate">Video bitrate</string>
+    <string name="axi_perf_video_bytes">Total video data</string>
+    <string name="axi_perf_session_time">Session time</string>
+    <string name="axi_perf_network_latency">Network latency</string>
+    <string name="axi_perf_packet_loss">Packet loss</string>
+    <string name="axi_perf_decode_latency">Decode latency</string>
+    <string name="axi_perf_host_latency">Host latency</string>
+    <string name="axi_perf_lite_bandwidth">BW: %1$s</string>
+    <string name="axi_perf_lite_latency">Latency/Decode: %1$d ms / %2$s</string>
+    <string name="axi_perf_lite_loss">Loss: %1$s</string>
+    <string name="axi_perf_lite_fps">FPS: %1$s</string>
+    <string name="axi_perf_latency_value">%1$d ms / jitter %2$d ms</string>
+</resources>

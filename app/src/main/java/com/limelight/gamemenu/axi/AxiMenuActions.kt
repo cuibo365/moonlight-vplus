@@ -1,0 +1,276 @@
+package com.limelight.gamemenu.axi
+
+import android.content.ContentValues
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
+import androidx.core.content.edit
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.preference.PreferenceManager
+import com.limelight.Game
+import com.limelight.R
+import com.limelight.StreamActionExecutor
+import com.limelight.binding.input.KeyboardTranslator
+import com.limelight.binding.input.advance_setting.config.PageConfigController
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.TouchModePreset
+
+/**
+ * Bridges the legacy (Axi) menu buttons to vplus' existing game actions.
+ *
+ * Everything here only *reads* public/internal vplus APIs (Game / StreamActionExecutor) so the
+ * replica stays isolated in its own package and can be merged without touching vplus' GameMenu.
+ */
+internal class AxiMenuActions(private val game: Game?) {
+    private val handler = Handler(Looper.getMainLooper())
+    private val executor: StreamActionExecutor? by lazy {
+        game?.let { StreamActionExecutor(it, { it.conn }, handler) }
+    }
+
+    /** "断开连接": leave the stream but keep the host app running (resume-able). */
+    fun disconnect() {
+        game?.disconnect()
+    }
+
+    /** "退出串流": stop the stream and ask Sunshine to quit the host app (/cancel). */
+    fun exitStream() {
+        val g = game ?: return
+        val exec = executor
+        if (exec != null) {
+            // Also honours prefConfig.lockScreenAfterDisconnect like vplus' own menu.
+            exec.disconnectAndQuit()
+        } else {
+            g.disconnectAndQuitHost()
+        }
+    }
+
+    fun togglePerformance() {
+        game?.toggleAxiPerfOverlay()
+    }
+
+    fun togglePerformanceMode() {
+        game?.toggleAxiPerfOverlayMode()
+    }
+
+    fun toggleVirtualGamepad() {
+        game?.toggleVirtualController()
+    }
+
+    fun toggleVirtualKeys() {
+        game?.toggleVirtualControllerVisibility()
+    }
+
+    fun toggleFullKeyboard() {
+        game?.toggleVirtualKeyboard()
+    }
+
+    private var keyboardGeneration = 0
+
+    /**
+     * Sidebar "键盘": toggle the local IME on the stream window.
+     *
+     * Mirrors Axi's `ImeKeyboardExtensionController.scheduleKeyboardShow()`: the menu dialog is
+     * dismissed asynchronously, so the stream window only regains focus a frame or two later.
+     * `showSoftInput()` needs both window and view focus and is silently rejected before that
+     * (vplus' `Game.toggleKeyboard()` fires once and never retries, which is why the click
+     * appeared to do nothing). Wait for window focus, then show, then verify the IME actually
+     * became visible and retry a few times if not.
+     */
+    fun toggleKeyboard() {
+        val g = game ?: return
+        val streamView = g.streamView
+        val imm = g.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        keyboardGeneration++
+        val generation = keyboardGeneration
+        if (isImeVisible(streamView)) {
+            imm.hideSoftInputFromWindow(streamView.windowToken, 0)
+            return
+        }
+        streamView.setTextInputEnabled(true)
+        streamView.isFocusableInTouchMode = true
+        streamView.requestFocus()
+        showSoftKeyboard(generation, g, streamView, imm, focusWaits = 0, showRetries = 0)
+    }
+
+    private fun isImeVisible(streamView: View): Boolean =
+        ViewCompat.getRootWindowInsets(streamView)
+            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+
+    private fun showSoftKeyboard(
+        generation: Int,
+        game: Game,
+        streamView: View,
+        imm: InputMethodManager,
+        focusWaits: Int,
+        showRetries: Int
+    ) {
+        if (generation != keyboardGeneration || game.isFinishing || game.isDestroyed) return
+        if (!streamView.hasWindowFocus()) {
+            if (focusWaits < MAX_KEYBOARD_FOCUS_WAITS) {
+                streamView.postDelayed({
+                    showSoftKeyboard(generation, game, streamView, imm, focusWaits + 1, showRetries)
+                }, KEYBOARD_FOCUS_WAIT_MS)
+            }
+            return
+        }
+        streamView.requestFocus()
+        streamView.post {
+            if (generation != keyboardGeneration || game.isFinishing || game.isDestroyed) {
+                return@post
+            }
+            val shown = imm.showSoftInput(streamView, InputMethodManager.SHOW_IMPLICIT)
+            if (shown) {
+                // Some IMEs accept the request yet stay hidden; confirm after the show window.
+                streamView.postDelayed({
+                    if (generation == keyboardGeneration &&
+                        !isImeVisible(streamView) &&
+                        showRetries < MAX_KEYBOARD_SHOW_RETRIES
+                    ) {
+                        showSoftKeyboard(generation, game, streamView, imm, focusWaits, showRetries + 1)
+                    }
+                }, KEYBOARD_VERIFY_DELAY_MS)
+            } else if (showRetries < MAX_KEYBOARD_SHOW_RETRIES) {
+                streamView.postDelayed({
+                    showSoftKeyboard(generation, game, streamView, imm, focusWaits, showRetries + 1)
+                }, KEYBOARD_RETRY_DELAY_MS)
+            }
+        }
+    }
+
+    fun toggleMic() {
+        game?.handleMicrophoneMenuAction()
+    }
+
+    /** "画面缩放" maps to vplus' pan/zoom toggle (touch override). */
+    fun toggleScreenZoom() {
+        val g = game ?: return
+        val enable = !g.getisTouchOverrideEnabled()
+        g.setisTouchOverrideEnabled(enable)
+        Toast.makeText(
+            g,
+            if (enable) R.string.toast_pan_zoom_enabled else R.string.toast_pan_zoom_disabled,
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    // ---- 鼠标与触控（复用 vplus 触控模式与灵敏度预设） ----
+
+    /**
+     * Switches the touch mode exactly like vplus' GameMenu.buildTouchModeSegments():
+     * same pref flags, same live handlers, same PageConfig DB column sync and the same
+     * persisted preset marker, so the vplus menu and this replica stay in agreement.
+     */
+    fun applyTouchMode(preset: TouchModePreset): Boolean {
+        val g = game ?: return false
+        val pc = g.prefConfig
+        when (preset) {
+            TouchModePreset.ENHANCED -> {
+                g.screenDs5Touchpad.setEnabled(false)
+                pc.enableEnhancedTouch = true
+                pc.enableNativeMousePointer = false
+                g.enableNativeMousePointer(false)
+                g.setTouchMode(false)
+                updatePageConfigBoolean(PageConfigController.COLUMN_BOOLEAN_ENHANCED_TOUCH, true)
+                updatePageConfigBoolean(PageConfigController.COLUMN_BOOLEAN_TOUCH_MODE, false)
+            }
+            TouchModePreset.CLASSIC -> {
+                g.screenDs5Touchpad.setEnabled(false)
+                pc.enableEnhancedTouch = false
+                pc.enableNativeMousePointer = false
+                g.enableNativeMousePointer(false)
+                g.setTouchMode(false)
+                updatePageConfigBoolean(PageConfigController.COLUMN_BOOLEAN_ENHANCED_TOUCH, false)
+                updatePageConfigBoolean(PageConfigController.COLUMN_BOOLEAN_TOUCH_MODE, false)
+            }
+            TouchModePreset.TRACKPAD -> {
+                g.screenDs5Touchpad.setEnabled(false)
+                pc.enableEnhancedTouch = false
+                pc.enableNativeMousePointer = false
+                g.enableNativeMousePointer(false)
+                g.setTouchMode(true)
+                updatePageConfigBoolean(PageConfigController.COLUMN_BOOLEAN_ENHANCED_TOUCH, false)
+                updatePageConfigBoolean(PageConfigController.COLUMN_BOOLEAN_TOUCH_MODE, true)
+            }
+            TouchModePreset.NATIVE -> {
+                g.screenDs5Touchpad.setEnabled(false)
+                pc.enableNativeMousePointer = true
+                pc.enableEnhancedTouch = false
+                g.setTouchMode(false)
+                g.enableNativeMousePointer(true)
+                updatePageConfigBoolean(PageConfigController.COLUMN_BOOLEAN_ENHANCED_TOUCH, false)
+                updatePageConfigBoolean(PageConfigController.COLUMN_BOOLEAN_TOUCH_MODE, false)
+            }
+        }
+        pc.writePreferences(g)
+        PreferenceManager.getDefaultSharedPreferences(g).edit {
+            putString(
+                PreferenceConfiguration.NATIVE_MOUSE_MODE_PRESET_PREF_STRING,
+                preset.preferenceValue
+            )
+        }
+        return true
+    }
+
+    /** DS5 touchpad is not a TouchModePreset enum value in vplus; enable it via its controller. */
+    fun applyDs5Touchpad(): Boolean {
+        val g = game ?: return false
+        g.screenDs5Touchpad.setEnabled(true)
+        return true
+    }
+
+    /** "隐藏/显示电脑端鼠标光标" — same Control+Alt+Shift+N shortcut as vplus' toggle_remote_mouse. */
+    fun toggleRemoteMouse(): Boolean = executor?.execute("toggle_remote_mouse") == true
+
+    private fun updatePageConfigBoolean(column: String, value: Boolean) {
+        val manager = game?.controllerManager ?: return
+        val currentConfigId = manager.pageConfigController?.currentConfigId ?: return
+        val contentValues = ContentValues()
+        contentValues.put(column, value.toString())
+        manager.superConfigDatabaseHelper?.updateConfig(currentConfigId, contentValues)
+    }
+
+    // ---- 快捷键（Axi 独立存储，发送仍走 vplus 的键盘发送通道） ----
+
+    fun sendShortcut(keys: ShortArray): Boolean =
+        executor?.sendKeys(keys) == true
+
+    /** "桌面": Win+D. */
+    fun sendDesktopShortcut(): Boolean = sendKeys(
+        KeyboardTranslator.VK_LWIN.toShort(),
+        KeyboardTranslator.VK_D.toShort()
+    )
+
+    /** "全部窗口": Win+Tab. */
+    fun sendAllWindowsShortcut(): Boolean = sendKeys(
+        KeyboardTranslator.VK_LWIN.toShort(),
+        KeyboardTranslator.VK_TAB.toShort()
+    )
+
+    fun notifyUnimplemented() {
+        val g = game ?: return
+        Toast.makeText(g, R.string.axi_menu_todo_toast, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun sendKeys(vararg keys: Short): Boolean =
+        executor?.sendKeys(shortArrayOf(*keys)) == true
+
+    private companion object {
+        /** Axi's `showKeyboardAfterFocus` delay: 80 ms. */
+        const val KEYBOARD_FOCUS_WAIT_MS = 80L
+
+        /** ~1.2 s allowance for the menu dialog window to finish dismissing and return focus. */
+        const val MAX_KEYBOARD_FOCUS_WAITS = 15
+
+        /** Axi's `retryKeyboardShow` delay: 300 ms. */
+        const val KEYBOARD_RETRY_DELAY_MS = 300L
+
+        /** Grace period before checking whether the IME actually became visible. */
+        const val KEYBOARD_VERIFY_DELAY_MS = 300L
+
+        const val MAX_KEYBOARD_SHOW_RETRIES = 4
+    }
+}

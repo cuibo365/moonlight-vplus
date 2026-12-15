@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 旧版（Axi）菜单复刻：文案按原 APK 逐字照抄 -->
+    <string name="axi_menu_fab">旧版菜单</string>
+
+    <!-- 右侧竖栏 -->
+    <string name="axi_menu_action">操作</string>
+    <string name="axi_menu_keyboard">键盘</string>
+    <string name="axi_menu_desktop">桌面</string>
+    <string name="axi_menu_windows">全部窗口</string>
+
+    <!-- 标题行 -->
+    <string name="axi_menu_title">功能与操作</string>
+    <string name="axi_menu_subtitle">(只对本次串流生效)</string>
+
+    <!-- 操作按钮行 1 -->
+    <string name="axi_menu_disconnect">断开连接</string>
+    <string name="axi_menu_exit">退出串流</string>
+    <string name="axi_menu_rotate">旋转屏幕</string>
+    <string name="axi_menu_perf">性能信息</string>
+
+    <!-- 操作按钮行 2 -->
+    <string name="axi_menu_vgamepad">虚拟手柄</string>
+    <string name="axi_menu_vkeys">虚拟按键</string>
+    <string name="axi_menu_full_keyboard">全键盘</string>
+    <string name="axi_menu_screen_zoom">画面缩放</string>
+
+    <!-- 操作按钮行 3 -->
+    <string name="axi_menu_display">显示器</string>
+    <string name="axi_menu_mic">麦克风</string>
+    <string name="axi_menu_virtual_mouse">虚拟鼠标</string>
+    <string name="axi_menu_gamepad_mouse">手柄键鼠</string>
+
+    <!-- 特色功能 -->
+    <string name="axi_menu_features">特色功能</string>
+    <string name="axi_menu_touch">鼠标与触控</string>
+    <string name="axi_menu_quick">快捷键</string>
+    <string name="axi_menu_vgamepad_keys">虚拟手柄与按键</string>
+    <string name="axi_menu_display_group">显示</string>
+    <string name="axi_menu_peripherals">外设</string>
+    <string name="axi_menu_file_transfer">文件传输</string>
+    <string name="axi_menu_audio_rumble">音频震动</string>
+    <string name="axi_menu_touch_sensitivity">触控灵敏度</string>
+    <string name="axi_menu_misc">杂项</string>
+
+    <!-- 子页容器 -->
+    <string name="axi_menu_back">返回</string>
+    <string name="axi_menu_todo_title">尚未接入</string>
+    <string name="axi_menu_todo_body">该子页面目前只是复刻容器里的占位页，各功能的实现状态和方案见 docs/axi-game-menu-todo.md。</string>
+    <string name="axi_menu_todo_toast">该功能尚未接入</string>
+
+    <!-- 鼠标与触控子页（严格照 Axi GameListMouseFragment / mouse_model_names_axi） -->
+    <string name="axi_touch_mode_multi">多点触控模式</string>
+    <string name="axi_touch_mode_mouse">普通鼠标模式</string>
+    <string name="axi_touch_mode_trackpad">触控板模式</string>
+    <string name="axi_touch_mode_disabled">禁用鼠标/触控</string>
+    <string name="axi_touch_mode_swap">普通鼠标「左右键互换」</string>
+    <string name="axi_touch_mode_trackpad_move">触控板「仅移动」</string>
+    <string name="axi_touch_mode_trackpad_click">触控板「移动+左键点击」</string>
+    <string name="axi_touch_mode_trackpad_gesture">触控板「多手势」</string>
+    <string name="axi_touch_mode_native">vplus 原生鼠标模式</string>
+    <string name="axi_touch_mode_ds5">vplus DS5 触控板</string>
+    <string name="axi_touch_local_mouse">切换本地鼠标(需外接物理鼠标)</string>
+    <string name="axi_touch_desktop_mouse">适合远程桌面的鼠标模式(需切换到普通鼠标模式)</string>
+    <string name="axi_touch_cursor_toggle">隐藏/显示电脑端鼠标光标</string>
+
+    <!-- 快捷键子页 -->
+    <string name="axi_quick_title">快捷键(字体倾斜项可长按删除)</string>
+    <string name="axi_quick_add">新增</string>
+    <string name="axi_quick_edit_title">设置快捷键</string>
+    <string name="axi_quick_clear">清空</string>
+    <string name="axi_quick_save">保存</string>
+    <string name="axi_quick_name_label">按键名称</string>
+    <string name="axi_quick_name_hint">请输入按键名称，不易过长~</string>
+    <string name="axi_quick_value_label">组合键值</string>
+    <string name="axi_quick_value_hint">请输入1~5个按键</string>
+    <string name="axi_quick_group_keyboard">电脑全键盘</string>
+    <string name="axi_quick_group_numpad">数字键盘</string>
+    <string name="axi_quick_name_required">请输入名称！</string>
+    <string name="axi_quick_keys_required">请输入组合键！</string>
+    <string name="axi_quick_max_keys">最多选择 5 个按键</string>
+    <string name="axi_quick_save_failed">保存快捷键失败</string>
+    <string name="axi_quick_delete_confirm">是否删除此键值？</string>
+    <string name="axi_quick_delete">删除</string>
+    <string name="axi_quick_cancel">取消</string>
+
+    <!-- 触控灵敏度子页（Axi dialog_game_menu_touch，文案按原 APK） -->
+    <string name="axi_touch_sens_reset">恢复默认</string>
+    <string name="axi_touch_sens_multi_title">多点触控灵敏度</string>
+    <string name="axi_touch_sens_persist_note">选项会保存到磁盘中，一直有效！</string>
+    <string name="axi_touch_sens_switch_enable">灵敏度开启</string>
+    <string name="axi_touch_sens_switch_center">自动回中</string>
+    <string name="axi_touch_sens_switch_global">全局生效</string>
+    <string name="axi_touch_sens_touchpad_mode_title">触控板模式灵敏度（默认启用没有开关）</string>
+    <string name="axi_touch_sens_touchpad_widget_title">触控板控件灵敏度（默认启用没有开关）</string>
+    <string name="axi_touch_sens_gamepad_mouse_title">手柄键鼠模式 鼠标指针灵敏度</string>
+    <string name="axi_touch_sens_virtual_wheel_title">虚拟鼠标滚轮移动距离</string>
+    <string name="axi_touch_sens_external_touchpad_title">触控板外设灵敏度</string>
+    <string name="axi_touch_sens_x_axis">X轴：%1$d%%</string>
+    <string name="axi_touch_sens_y_axis">Y轴：%1$d%%</string>
+    <string name="axi_touch_sens_sensitivity">灵敏度：%1$d%%</string>
+    <string name="axi_touch_sens_distance">距离：%1$d</string>
+    <string name="axi_touch_sens_wheel_speed">滚轮速度：%1$d</string>
+
+    <!-- 旧版（Axi）性能信息浮层，文案按原 APK -->
+    <string name="axi_perf_title">性能信息</string>
+    <string name="axi_perf_resolution">分辨率</string>
+    <string name="axi_perf_codec">编码</string>
+    <string name="axi_perf_target_bitrate">目标码率</string>
+    <string name="axi_perf_target_fps">目标帧率</string>
+    <string name="axi_perf_live_fps">实时帧率</string>
+    <string name="axi_perf_video_bitrate">视频码率</string>
+    <string name="axi_perf_video_bytes">累计视频流量</string>
+    <string name="axi_perf_session_time">本地时长</string>
+    <string name="axi_perf_network_latency">网络延迟</string>
+    <string name="axi_perf_packet_loss">丢包率</string>
+    <string name="axi_perf_decode_latency">解码延迟</string>
+    <string name="axi_perf_host_latency">主机延迟</string>
+    <string name="axi_perf_lite_bandwidth">带宽：%1$s</string>
+    <string name="axi_perf_lite_latency">延迟/解码：%1$d ms / %2$s</string>
+    <string name="axi_perf_lite_loss">丢包率：%1$s</string>
+    <string name="axi_perf_lite_fps">FPS：%1$s</string>
+    <string name="axi_perf_latency_value">%1$d ms / 抖动 %2$d ms</string>
+</resources>

@@ -47,6 +47,9 @@ import com.limelight.framegen.FramegenRuntimeConfig
 import com.limelight.framegen.FramegenRuntimePlanner
 import com.limelight.gamemenu.GameMenu
 import com.limelight.gamemenu.BitrateCardController
+import com.limelight.gamemenu.axi.AXI_MENU_FAB_ENABLED
+import com.limelight.gamemenu.axi.AxiPerfOverlayController
+import com.limelight.gamemenu.axi.installAxiMenuFab
 import com.limelight.binding.video.MediaCodecHelper
 import com.limelight.binding.video.PerfOverlayListener
 import com.limelight.binding.video.PerformanceInfo
@@ -337,6 +340,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var externalCaptureProviderReady = false
     lateinit var notificationOverlayManager: NotificationOverlayManager
     private var performanceOverlayManager: PerformanceOverlayManager? = null
+    private var axiPerfOverlayController: AxiPerfOverlayController? = null
     private var jitterMonitorManager: JitterMonitorManager? = null
     lateinit var cursorServiceManager: CursorServiceManager
     lateinit var floatBallHandler: FloatBallHandler
@@ -514,6 +518,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         streamView.setOnKeyListener(this)
         streamView.setInputCallbacks(this)
         installStartHoldWheelOverlay(streamView.parent as FrameLayout)
+        if (AXI_MENU_FAB_ENABLED) {
+            installAxiMenuFab(this, streamView.parent as FrameLayout)
+        }
 
         screenDs5Touchpad.attachIfEnabled(streamView.parent as FrameLayout)
         val cursorOverlayView = findViewById<CursorView>(R.id.cursorOverlay)
@@ -548,6 +555,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             onOpenSettings = { showPerformanceOverlayMenu() }
         )
         performanceOverlayManager?.initialize()
+        axiPerfOverlayController = AxiPerfOverlayController.install(
+            this,
+            streamView.parent as FrameLayout,
+            prefConfig
+        )
 
         jitterMonitorManager = JitterMonitorManager(this, prefConfig)
         jitterMonitorManager?.initialize()
@@ -3742,6 +3754,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
         enrichFramegenPerformanceInfo(performanceInfo)
         performanceOverlayManager?.updatePerformanceInfo(performanceInfo)
+        axiPerfOverlayController?.update(performanceInfo)
     }
 
     override fun isPerfOverlayVisible(): Boolean {
@@ -4288,6 +4301,28 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         showGameMenu(null)
     }
 
+    /**
+     * Legacy (Axi) menu replica: toggle its own overlay. If vplus' HUD is showing, hide it through
+     * the normal mode path (never hideOverlayImmediate(), which sets overlayTemporarilyHidden and
+     * blocks vplus' own overlay from ever coming back until a lifecycle event clears it).
+     */
+    fun toggleAxiPerfOverlay() {
+        val controller = axiPerfOverlayController ?: return
+        if (!controller.isVisible && performanceOverlayMode != PerformanceOverlayMode.HIDDEN) {
+            setPerformanceOverlayMode(PerformanceOverlayMode.HIDDEN)
+        }
+        controller.toggle()
+    }
+
+    /** Legacy long-press on the performance button: switch between lite and full panels. */
+    fun toggleAxiPerfOverlayMode() {
+        val controller = axiPerfOverlayController ?: return
+        if (!controller.isVisible && performanceOverlayMode != PerformanceOverlayMode.HIDDEN) {
+            setPerformanceOverlayMode(PerformanceOverlayMode.HIDDEN)
+        }
+        controller.toggleMode()
+    }
+
     fun togglePerformanceOverlay() {
         val nextMode = when (performanceOverlayMode) {
             PerformanceOverlayMode.HIDDEN -> PerformanceOverlayMode.FLOATING
@@ -4353,6 +4388,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     fun setPerformanceOverlayMode(mode: PerformanceOverlayMode) {
         if (performanceOverlayManager == null) return
         val previous = performanceOverlayMode
+        // Reverse mutual exclusion for the Axi overlay: turning vplus' HUD on hides Axi's copy.
+        if (mode != PerformanceOverlayMode.HIDDEN) {
+            axiPerfOverlayController?.hide()
+        }
         prefConfig.enablePerfOverlay = mode != PerformanceOverlayMode.HIDDEN
         prefConfig.perfOverlayLocked = mode == PerformanceOverlayMode.LOCKED
         // Hiding keeps no mode of its own; the overlay remembers how it was last shown. The previous

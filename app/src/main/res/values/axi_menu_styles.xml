@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Legacy (Axi) menu dialog animation: same fade-in/fade-out as BottomDialog in that APK -->
+    <style name="AxiMenuDialogAnimation">
+        <item name="android:windowEnterAnimation">@anim/axi_menu_fade_in</item>
+        <item name="android:windowExitAnimation">@anim/axi_menu_fade_out</item>
+    </style>
+</resources>
