@@ -17,6 +17,7 @@ internal enum class AxiMenuPage(@StringRes val titleRes: Int) {
     QUICK_KEYS(R.string.axi_menu_quick),
     VIRTUAL_GAMEPAD(R.string.axi_menu_vgamepad),
     VIRTUAL_KEYS(R.string.axi_menu_vkeys),
+    HOST_DISPLAYS(R.string.axi_menu_display),
     DISPLAY(R.string.axi_menu_display_group),
     PERIPHERALS(R.string.axi_menu_peripherals),
     FILE_TRANSFER(R.string.axi_menu_file_transfer),

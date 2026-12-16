@@ -31,6 +31,9 @@
     <string name="axi_menu_virtual_mouse">Virtual mouse</string>
     <string name="axi_menu_gamepad_mouse">Pad mouse/keys</string>
 
+    <!-- Host display sub-page -->
+    <string name="axi_display_item">Display %1$d</string>
+
     <!-- Feature list -->
     <string name="axi_menu_features">More features</string>
     <string name="axi_menu_touch">Mouse &amp; touch</string>

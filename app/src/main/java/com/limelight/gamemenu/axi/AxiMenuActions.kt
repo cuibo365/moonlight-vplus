@@ -59,6 +59,11 @@ internal class AxiMenuActions(private val game: Game?) {
         game?.toggleAxiPerfOverlayMode()
     }
 
+    /** "旋转屏幕": local Activity orientation flip (Axi `switchLandscapePortraitScreen`). */
+    fun rotateScreen() {
+        game?.switchLandscapePortraitScreen()
+    }
+
     fun toggleVirtualGamepad() {
         game?.toggleVirtualController()
     }
@@ -328,6 +333,26 @@ internal class AxiMenuActions(private val game: Game?) {
         KeyboardTranslator.VK_TAB.toShort()
     )
 
+    // ---- 显示器（foundation-sunshine 的 Ctrl+Alt+Shift+F1..F13 实时切换捕获显示器） ----
+
+    /**
+     * Switches the host capture display by sending Ctrl + Alt + Shift + F{index+1}.
+     *
+     * foundation-sunshine `apply_shortcut()` maps F1..F13 (0x70..0x7C) to
+     * `switch_display(keyCode - 0x70)`; the index is zero-based. The host display count is not
+     * queried (streaming makes `/displays` omit the captured output), so callers may offer a
+     * fixed list and an out-of-range index is simply ignored by the host.
+     */
+    fun switchHostDisplay(index: Int): Boolean {
+        if (index !in 0 until AXI_MAX_DISPLAY_SHORTCUTS) return false
+        return sendKeys(
+            KeyboardTranslator.VK_LCONTROL.toShort(),
+            KeyboardTranslator.VK_MENU.toShort(),
+            KeyboardTranslator.VK_LSHIFT.toShort(),
+            (VK_F1 + index).toShort()
+        )
+    }
+
     fun notifyUnimplemented() {
         val g = game ?: return
         SingleToast.show(g, R.string.axi_menu_todo_toast)
@@ -355,3 +380,8 @@ internal class AxiMenuActions(private val game: Game?) {
         const val CROWN_FEATURE_PREF = "checkbox_show_onscreen_keyboard"
     }
 }
+
+/** Sunshine maps Ctrl+Alt+Shift+F1..F13 to host displays 0..12. */
+internal const val AXI_MAX_DISPLAY_SHORTCUTS = 13
+
+private const val VK_F1 = 0x70

@@ -37,6 +37,12 @@ class OrientationManager(
     var isServerInitiatedRotation = false
         private set
 
+    /**
+     * Axi「旋转屏幕」的本机方向锁定：0=未锁定, 1=竖屏, 2=横屏（Configuration.ORIENTATION_*）。
+     * 锁定期间方向/配置变更都以本机锁定为准，且绝不调用 [NvConnection.rotateDisplay] 通知主机。
+     */
+    private var manualOrientation = Configuration.ORIENTATION_UNDEFINED
+
     private val handler = Handler(Looper.getMainLooper())
     private var pendingRotationRunnable: Runnable? = null
 
@@ -50,10 +56,37 @@ class OrientationManager(
     // ──────────────────────────────────────────────
 
     /**
+     * Axi「旋转屏幕」：只切换本 Activity 方向，不通知主机旋转显示。
+     * 当前横屏 → 锁竖屏（SENSOR_PORTRAIT）；否则 → 锁横屏（USER_LANDSCAPE）。
+     */
+    fun switchLandscapePortraitScreen() {
+        manualOrientation = if (activity.resources.configuration.orientation ==
+            Configuration.ORIENTATION_LANDSCAPE
+        ) {
+            Configuration.ORIENTATION_PORTRAIT
+        } else {
+            Configuration.ORIENTATION_LANDSCAPE
+        }
+        applyManualOrientation()
+    }
+
+    private fun applyManualOrientation() {
+        activity.requestedOrientation = when (manualOrientation) {
+            Configuration.ORIENTATION_PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            Configuration.ORIENTATION_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+            else -> return
+        }
+    }
+
+    /**
      * 根据用户原始配置和屏幕特征设置 Activity 方向。
      * 始终基于 [originalWidth]/[originalHeight]，不受服务端运行时分辨率变更影响。
      */
     fun setPreferredOrientation() {
+        if (manualOrientation != Configuration.ORIENTATION_UNDEFINED) {
+            applyManualOrientation()
+            return
+        }
         val display = displayProvider()
 
         val desiredOrientation = when {
@@ -83,6 +116,11 @@ class OrientationManager(
      * - 用户物理旋转后通知服务端
      */
     fun onConfigurationChanged() {
+        if (manualOrientation != Configuration.ORIENTATION_UNDEFINED) {
+            // 本机手动锁定：重新应用锁定方向，且不向主机发送 rotateDisplay。
+            applyManualOrientation()
+            return
+        }
         if (isServerInitiatedRotation) {
             // 服务端推送的旋转已到位，取消安全兜底定时器，立即恢复自由旋转
             handler.removeCallbacksAndMessages(null)
@@ -103,6 +141,7 @@ class OrientationManager(
      * - rotableScreen=false：若服务端方向与用户配置不匹配，重置服务端旋转
      */
     fun syncOrientationOnFirstFrame(serverWidth: Int, serverHeight: Int) {
+        if (manualOrientation != Configuration.ORIENTATION_UNDEFINED) return
         if (lastRotation != -1 || !connected) return
         val conn = connection ?: return
 
@@ -133,6 +172,10 @@ class OrientationManager(
      * - rotableScreen=false：重新设置用户配置的方向（不受服务端影响）
      */
     fun onServerResolutionChanged(isLandscape: Boolean) {
+        if (manualOrientation != Configuration.ORIENTATION_UNDEFINED) {
+            applyManualOrientation()
+            return
+        }
         if (rotableScreen) {
             handler.removeCallbacksAndMessages(null)
             isServerInitiatedRotation = true
@@ -208,6 +251,7 @@ class OrientationManager(
      * 带 3 秒防抖，避免频繁通知。
      */
     private fun handleRotationChange() {
+        if (manualOrientation != Configuration.ORIENTATION_UNDEFINED) return
         val orientation = activity.resources.configuration.orientation
         val isLandscape = orientation == Configuration.ORIENTATION_LANDSCAPE
         val currentOrientation = if (isLandscape) 1 else 0

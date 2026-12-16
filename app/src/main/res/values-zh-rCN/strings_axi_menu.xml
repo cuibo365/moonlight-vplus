@@ -31,6 +31,9 @@
     <string name="axi_menu_virtual_mouse">虚拟鼠标</string>
     <string name="axi_menu_gamepad_mouse">手柄键鼠</string>
 
+    <!-- 显示器子页 -->
+    <string name="axi_display_item">显示器%1$d</string>
+
     <!-- 特色功能 -->
     <string name="axi_menu_features">特色功能</string>
     <string name="axi_menu_touch">鼠标与触控</string>

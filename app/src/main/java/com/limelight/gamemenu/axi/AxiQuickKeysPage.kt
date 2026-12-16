@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,10 +57,37 @@ import com.limelight.utils.SingleToast
 
 private const val AXI_QUICK_MAX_KEYS = 5
 private const val AXI_QUICK_NAME_MAX_LENGTH = 24
-private const val AXI_QUICK_KEY_COLUMNS = 4
-private val AxiKeyGridBackground = Color(0xFF212121)
+// Key panel colours decoded from Axi bg_ax_keyboard_button (#FF383838) and
+// bg_ax_keyboard_button_confirm (#FF565656); the panel background is #FF212121.
+private val AxiKeyPanelBackground = Color(0xFF212121)
+private val AxiKeyNormalColor = Color(0xFF383838)
+private val AxiKeyConfirmColor = Color(0xFF565656)
 
-private data class AxiKeyOption(val code: Short, val label: String)
+/**
+ * One keycap of Axi's keyboard-shaped selection panel. [androidCode] is the
+ * `android:tag` of the original TextView (`res/9f.xml`, `res/xN1.xml`) and is
+ * mapped to the Windows VK code stored by [AxiQuickKeyStore]. [weight] mirrors
+ * the original `layout_weight` so wider keys keep their physical proportions.
+ */
+private data class AxiKeySpec(
+    val androidCode: Int,
+    val label: String,
+    val weight: Float = 100f,
+    val fontSizeSp: Int = 12,
+    val marginStartDp: Int = 0,
+    val marginEndDp: Int = 0
+) {
+    val windowsCode: Short? by lazy { windowsCodeFor(androidCode) }
+}
+
+private fun windowsCodeFor(androidCode: Int): Short? {
+    val windowsHex = KeyCodeMapper.getWindowsKeyCode(androidCode) ?: return null
+    return windowsHex
+        .removePrefix("0x")
+        .removePrefix("0X")
+        .toIntOrNull(16)
+        ?.toShort()
+}
 
 /**
  * Axi only shows the first two groups when editing a shortcut from the shortcut list
@@ -354,22 +382,26 @@ private fun AxiQuickKeyEditor(
             Spacer(Modifier.height(6.dp))
             AxiKeyGroupTabs(selected = group, onSelect = { group = it })
             Spacer(Modifier.height(6.dp))
-            val options = remember(group) { axiKeyOptions(group) }
-            AxiKeyGrid(
-                options = options,
-                selectedCodes = keys,
-                onToggle = { option ->
-                    val code = option.code
-                    keys = when {
-                        code in keys -> keys.filterNot { it == code }
-                        keys.size >= AXI_QUICK_MAX_KEYS -> {
-                            toast(context, R.string.axi_quick_max_keys)
-                            keys
-                        }
-                        else -> keys + code
+            val onKeyClick: (Short) -> Unit = { code ->
+                keys = when {
+                    code in keys -> keys.filterNot { it == code }
+                    keys.size >= AXI_QUICK_MAX_KEYS -> {
+                        toast(context, R.string.axi_quick_max_keys)
+                        keys
                     }
+                    else -> keys + code
                 }
-            )
+            }
+            when (group) {
+                AxiKeyGroup.KEYBOARD -> AxiFullKeyboardPanel(
+                    selectedCodes = keys,
+                    onKeyClick = onKeyClick
+                )
+                AxiKeyGroup.NUMPAD -> AxiNumpadPanel(
+                    selectedCodes = keys,
+                    onKeyClick = onKeyClick
+                )
+            }
         }
     }
 }
@@ -457,36 +489,33 @@ private fun AxiKeyGroupTabs(
 }
 
 @Composable
-private fun AxiKeyGrid(
-    options: List<AxiKeyOption>,
+private fun AxiFullKeyboardPanel(
     selectedCodes: List<Short>,
-    onToggle: (AxiKeyOption) -> Unit
+    onKeyClick: (Short) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
-            .background(AxiKeyGridBackground)
+            .height(200.dp)
+            .background(AxiKeyPanelBackground)
             .padding(3.dp)
     ) {
-        options.chunked(AXI_QUICK_KEY_COLUMNS).forEachIndexed { rowIndex, rowOptions ->
-            if (rowIndex > 0) {
-                Spacer(Modifier.height(3.dp))
-            }
+        AXI_FULL_KEYBOARD_ROWS.forEach { row ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
             ) {
-                rowOptions.forEach { option ->
-                    AxiKeyCell(
-                        option = option,
-                        selected = option.code in selectedCodes,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onToggle(option) }
+                row.forEach { spec ->
+                    val code = spec.windowsCode
+                    AxiPanelKey(
+                        spec = spec,
+                        selected = code != null && code in selectedCodes,
+                        onClick = { code?.let(onKeyClick) },
+                        modifier = Modifier
+                            .weight(spec.weight)
+                            .fillMaxHeight()
                     )
-                }
-                repeat(AXI_QUICK_KEY_COLUMNS - rowOptions.size) {
-                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -494,37 +523,101 @@ private fun AxiKeyGrid(
 }
 
 @Composable
-private fun AxiKeyCell(
-    option: AxiKeyOption,
+private fun AxiNumpadPanel(
+    selectedCodes: List<Short>,
+    onKeyClick: (Short) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(240.dp)
+            .background(AxiKeyPanelBackground)
+            .padding(3.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(4f)
+                .fillMaxHeight()
+        ) {
+            AXI_NUMPAD_ROWS.forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    row.forEach { spec ->
+                        val code = spec.windowsCode
+                        AxiPanelKey(
+                            spec = spec,
+                            selected = code != null && code in selectedCodes,
+                            onClick = { code?.let(onKeyClick) },
+                            modifier = Modifier
+                                .weight(spec.weight)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            AXI_NUMPAD_SIDE_ROWS.forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    row.forEach { spec ->
+                        val code = spec.windowsCode
+                        AxiPanelKey(
+                            spec = spec,
+                            selected = code != null && code in selectedCodes,
+                            onClick = { code?.let(onKeyClick) },
+                            modifier = Modifier
+                                .weight(spec.weight)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Keycap replica: Axi uses a layer-list background inset by 2dp on every side
+ * with a 5dp corner radius, 12sp (10sp for Home/End) centered white text and no
+ * persistent spacing between keys.
+ */
+@Composable
+private fun AxiPanelKey(
+    spec: AxiKeySpec,
     selected: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(
-                when {
-                    selected -> AxiRowPressedColor
-                    pressed -> Color(0xFF6B7BD6)
-                    else -> AxiRowNormalColor
-                }
-            )
+            .padding(start = spec.marginStartDp.dp, end = spec.marginEndDp.dp)
+            .padding(2.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (selected || pressed) AxiKeyConfirmColor else AxiKeyNormalColor)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick
-            )
-            .padding(horizontal = 2.dp),
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = option.label,
+            text = spec.label,
             color = AxiRowTextColor,
-            fontSize = 12.sp,
+            fontSize = spec.fontSizeSp.sp,
             maxLines = 1,
             softWrap = false,
             textAlign = TextAlign.Center
@@ -536,115 +629,160 @@ private fun toast(context: Context, @StringRes resId: Int) {
     SingleToast.show(context, resId)
 }
 
-private fun axiKeyOptions(group: AxiKeyGroup): List<AxiKeyOption> = when (group) {
-    AxiKeyGroup.KEYBOARD -> mapAndroidKeys(FULL_KEYBOARD_KEYS)
-    AxiKeyGroup.NUMPAD -> mapAndroidKeys(NUMPAD_KEYS)
-}
+/** `res/9f.xml` (`item_layout_axixi_keyboard`), top to bottom. */
+private val AXI_FULL_KEYBOARD_ROWS: List<List<AxiKeySpec>> = listOf(
+    // ESC F1..F12 | Ins Del
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_ESCAPE, "ESC", weight = 150f, marginEndDp = 5),
+        AxiKeySpec(KeyEvent.KEYCODE_F1, "F1"),
+        AxiKeySpec(KeyEvent.KEYCODE_F2, "F2"),
+        AxiKeySpec(KeyEvent.KEYCODE_F3, "F3"),
+        AxiKeySpec(KeyEvent.KEYCODE_F4, "F4"),
+        AxiKeySpec(KeyEvent.KEYCODE_F5, "F5"),
+        AxiKeySpec(KeyEvent.KEYCODE_F6, "F6"),
+        AxiKeySpec(KeyEvent.KEYCODE_F7, "F7"),
+        AxiKeySpec(KeyEvent.KEYCODE_F8, "F8"),
+        AxiKeySpec(KeyEvent.KEYCODE_F9, "F9"),
+        AxiKeySpec(KeyEvent.KEYCODE_F10, "F10"),
+        AxiKeySpec(KeyEvent.KEYCODE_F11, "F11"),
+        AxiKeySpec(KeyEvent.KEYCODE_F12, "F12"),
+        AxiKeySpec(KeyEvent.KEYCODE_INSERT, "Ins", marginStartDp = 5),
+        AxiKeySpec(KeyEvent.KEYCODE_FORWARD_DEL, "Del")
+    ),
+    // ~` 1..0 _- += ⌫
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_GRAVE, "~`", weight = 90f),
+        AxiKeySpec(KeyEvent.KEYCODE_1, "1"),
+        AxiKeySpec(KeyEvent.KEYCODE_2, "2"),
+        AxiKeySpec(KeyEvent.KEYCODE_3, "3"),
+        AxiKeySpec(KeyEvent.KEYCODE_4, "4"),
+        AxiKeySpec(KeyEvent.KEYCODE_5, "5"),
+        AxiKeySpec(KeyEvent.KEYCODE_6, "6"),
+        AxiKeySpec(KeyEvent.KEYCODE_7, "7"),
+        AxiKeySpec(KeyEvent.KEYCODE_8, "8"),
+        AxiKeySpec(KeyEvent.KEYCODE_9, "9"),
+        AxiKeySpec(KeyEvent.KEYCODE_0, "0"),
+        AxiKeySpec(KeyEvent.KEYCODE_MINUS, "_-"),
+        AxiKeySpec(KeyEvent.KEYCODE_EQUALS, "+="),
+        AxiKeySpec(KeyEvent.KEYCODE_DEL, "⌫", weight = 150f)
+    ),
+    // Tab QWERTYUIOP {[ }] |\
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_TAB, "Tab", weight = 140f),
+        AxiKeySpec(KeyEvent.KEYCODE_Q, "Q"),
+        AxiKeySpec(KeyEvent.KEYCODE_W, "W"),
+        AxiKeySpec(KeyEvent.KEYCODE_E, "E"),
+        AxiKeySpec(KeyEvent.KEYCODE_R, "R"),
+        AxiKeySpec(KeyEvent.KEYCODE_T, "T"),
+        AxiKeySpec(KeyEvent.KEYCODE_Y, "Y"),
+        AxiKeySpec(KeyEvent.KEYCODE_U, "U"),
+        AxiKeySpec(KeyEvent.KEYCODE_I, "I"),
+        AxiKeySpec(KeyEvent.KEYCODE_O, "O"),
+        AxiKeySpec(KeyEvent.KEYCODE_P, "P"),
+        AxiKeySpec(KeyEvent.KEYCODE_LEFT_BRACKET, "{["),
+        AxiKeySpec(KeyEvent.KEYCODE_RIGHT_BRACKET, "}]"),
+        AxiKeySpec(KeyEvent.KEYCODE_BACKSLASH, "|\\")
+    ),
+    // Caps ASDFGHJKL :; "' Enter
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_CAPS_LOCK, "Caps", weight = 160f),
+        AxiKeySpec(KeyEvent.KEYCODE_A, "A"),
+        AxiKeySpec(KeyEvent.KEYCODE_S, "S"),
+        AxiKeySpec(KeyEvent.KEYCODE_D, "D"),
+        AxiKeySpec(KeyEvent.KEYCODE_F, "F"),
+        AxiKeySpec(KeyEvent.KEYCODE_G, "G"),
+        AxiKeySpec(KeyEvent.KEYCODE_H, "H"),
+        AxiKeySpec(KeyEvent.KEYCODE_J, "J"),
+        AxiKeySpec(KeyEvent.KEYCODE_K, "K"),
+        AxiKeySpec(KeyEvent.KEYCODE_L, "L"),
+        AxiKeySpec(KeyEvent.KEYCODE_SEMICOLON, ":;"),
+        AxiKeySpec(KeyEvent.KEYCODE_APOSTROPHE, "\"'"),
+        AxiKeySpec(KeyEvent.KEYCODE_ENTER, "Enter", weight = 160f)
+    ),
+    // Shift ZXCVBNM <, >. ?/ ↑ Shift
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_SHIFT_LEFT, "Shift", weight = 160f),
+        AxiKeySpec(KeyEvent.KEYCODE_Z, "Z"),
+        AxiKeySpec(KeyEvent.KEYCODE_X, "X"),
+        AxiKeySpec(KeyEvent.KEYCODE_C, "C"),
+        AxiKeySpec(KeyEvent.KEYCODE_V, "V"),
+        AxiKeySpec(KeyEvent.KEYCODE_B, "B"),
+        AxiKeySpec(KeyEvent.KEYCODE_N, "N"),
+        AxiKeySpec(KeyEvent.KEYCODE_M, "M"),
+        AxiKeySpec(KeyEvent.KEYCODE_COMMA, "<,"),
+        AxiKeySpec(KeyEvent.KEYCODE_PERIOD, ">."),
+        AxiKeySpec(KeyEvent.KEYCODE_SLASH, "?/"),
+        AxiKeySpec(KeyEvent.KEYCODE_DPAD_UP, "↑", weight = 103f),
+        AxiKeySpec(KeyEvent.KEYCODE_SHIFT_RIGHT, "Shift", weight = 103f)
+    ),
+    // Ctrl Win Alt 空格 Alt Ctrl Home End ← ↓ →
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_CTRL_LEFT, "Ctrl", weight = 105f),
+        AxiKeySpec(KeyEvent.KEYCODE_META_LEFT, "Win", weight = 105f),
+        AxiKeySpec(KeyEvent.KEYCODE_ALT_LEFT, "Alt", weight = 105f),
+        AxiKeySpec(KeyEvent.KEYCODE_SPACE, "空格", weight = 310f),
+        AxiKeySpec(KeyEvent.KEYCODE_ALT_RIGHT, "Alt", weight = 105f),
+        AxiKeySpec(KeyEvent.KEYCODE_CTRL_RIGHT, "Ctrl"),
+        AxiKeySpec(KeyEvent.KEYCODE_MOVE_HOME, "Home", fontSizeSp = 10),
+        AxiKeySpec(KeyEvent.KEYCODE_MOVE_END, "End", fontSizeSp = 10),
+        AxiKeySpec(KeyEvent.KEYCODE_DPAD_LEFT, "←"),
+        AxiKeySpec(KeyEvent.KEYCODE_DPAD_DOWN, "↓"),
+        AxiKeySpec(KeyEvent.KEYCODE_DPAD_RIGHT, "→")
+    )
+)
 
-/** Maps Android key codes to the Windows VK codes sent by StreamActionExecutor. */
-private fun mapAndroidKeys(androidCodes: List<Int>): List<AxiKeyOption> =
-    androidCodes.mapNotNull { androidCode ->
-        val windowsHex = KeyCodeMapper.getWindowsKeyCode(androidCode)
-            ?: return@mapNotNull null
-        val windowsCode = windowsHex
-            .removePrefix("0x")
-            .removePrefix("0X")
-            .toIntOrNull(16)
-            ?.toShort()
-            ?: return@mapNotNull null
-        val displayName = KeyCodeMapper.getDisplayName(androidCode) ?: windowsHex
-        AxiKeyOption(windowsCode, friendlyKeyName(displayName))
-    }
+/** `res/xN1.xml` (`item_layout_axixi_keyboard_digitpad_add`), 4x4 numpad block. */
+private val AXI_NUMPAD_ROWS: List<List<AxiKeySpec>> = listOf(
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_7, "7", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_8, "8", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_9, "9", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_DIVIDE, "÷", weight = 1f)
+    ),
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_4, "4", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_5, "5", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_6, "6", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_MULTIPLY, "×", weight = 1f)
+    ),
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_1, "1", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_2, "2", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_3, "3", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_SUBTRACT, "-", weight = 1f)
+    ),
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_0, "0", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_DOT, ".", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_ENTER, "回车", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_NUMPAD_ADD, "+", weight = 1f)
+    )
+)
 
-private fun friendlyKeyName(name: String): String = when (name) {
-    "L-Shift", "R-Shift" -> "Shift"
-    "L-Ctrl", "R-Ctrl" -> "Ctrl"
-    "L-Alt", "R-Alt" -> "Alt"
-    "L-Win", "R-Win" -> "Win"
-    else -> name
-}
+/** `res/xN1.xml` right column: Num/ScrLk on top, PgUp/PgDn below. */
+private val AXI_NUMPAD_SIDE_ROWS: List<List<AxiKeySpec>> = listOf(
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_NUM_LOCK, "Num", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_SCROLL_LOCK, "ScrLk", weight = 1f)
+    ),
+    listOf(
+        AxiKeySpec(KeyEvent.KEYCODE_PAGE_UP, "PgUp", weight = 1f),
+        AxiKeySpec(KeyEvent.KEYCODE_PAGE_DOWN, "PgDn", weight = 1f)
+    )
+)
 
-/** Labels for VK codes, built from the same tables used by the editor grid. */
+/** Labels for VK codes, built from the same panels used by the editor. */
 private val AXI_KEY_LABELS: Map<Short, String> by lazy {
-    (axiKeyOptions(AxiKeyGroup.KEYBOARD) + axiKeyOptions(AxiKeyGroup.NUMPAD))
-        .associate { it.code to it.label }
+    val map = LinkedHashMap<Short, String>()
+    (AXI_FULL_KEYBOARD_ROWS.flatten() + AXI_NUMPAD_ROWS.flatten() + AXI_NUMPAD_SIDE_ROWS.flatten())
+        .forEach { spec ->
+            val code = spec.windowsCode ?: return@forEach
+            if (code !in map) map[code] = spec.label
+        }
+    map
 }
 
 private fun axiComboSummary(keys: List<Short>): String =
     keys.joinToString("+") { code ->
         AXI_KEY_LABELS[code] ?: String.format("0x%02X", code.toInt() and 0xFF)
     }
-
-private val FULL_KEYBOARD_KEYS: List<Int> = buildList {
-    addAll(listOf(
-        KeyEvent.KEYCODE_ESCAPE,
-        KeyEvent.KEYCODE_TAB,
-        KeyEvent.KEYCODE_DEL,
-        KeyEvent.KEYCODE_ENTER
-    ))
-    addAll(listOf(
-        KeyEvent.KEYCODE_CTRL_LEFT,
-        KeyEvent.KEYCODE_SHIFT_LEFT,
-        KeyEvent.KEYCODE_ALT_LEFT,
-        KeyEvent.KEYCODE_META_LEFT
-    ))
-    addAll(listOf(
-        KeyEvent.KEYCODE_SPACE,
-        KeyEvent.KEYCODE_CAPS_LOCK,
-        KeyEvent.KEYCODE_MENU,
-        KeyEvent.KEYCODE_SYSRQ
-    ))
-    addAll(listOf(
-        KeyEvent.KEYCODE_INSERT,
-        KeyEvent.KEYCODE_FORWARD_DEL,
-        KeyEvent.KEYCODE_MOVE_HOME,
-        KeyEvent.KEYCODE_MOVE_END
-    ))
-    addAll(listOf(
-        KeyEvent.KEYCODE_PAGE_UP,
-        KeyEvent.KEYCODE_PAGE_DOWN,
-        KeyEvent.KEYCODE_DPAD_UP,
-        KeyEvent.KEYCODE_DPAD_DOWN
-    ))
-    addAll(listOf(
-        KeyEvent.KEYCODE_DPAD_LEFT,
-        KeyEvent.KEYCODE_DPAD_RIGHT,
-        KeyEvent.KEYCODE_SCROLL_LOCK,
-        KeyEvent.KEYCODE_BREAK
-    ))
-    for (i in 0 until 26) add(KeyEvent.KEYCODE_A + i)
-    for (i in 0 until 10) add(KeyEvent.KEYCODE_0 + i)
-    addAll(listOf(
-        KeyEvent.KEYCODE_GRAVE,
-        KeyEvent.KEYCODE_MINUS,
-        KeyEvent.KEYCODE_EQUALS,
-        KeyEvent.KEYCODE_LEFT_BRACKET,
-        KeyEvent.KEYCODE_RIGHT_BRACKET,
-        KeyEvent.KEYCODE_BACKSLASH,
-        KeyEvent.KEYCODE_SEMICOLON,
-        KeyEvent.KEYCODE_APOSTROPHE,
-        KeyEvent.KEYCODE_COMMA,
-        KeyEvent.KEYCODE_PERIOD,
-        KeyEvent.KEYCODE_SLASH
-    ))
-}
-
-private val NUMPAD_KEYS: List<Int> = listOf(
-    KeyEvent.KEYCODE_NUM_LOCK,
-    KeyEvent.KEYCODE_NUMPAD_DIVIDE,
-    KeyEvent.KEYCODE_NUMPAD_MULTIPLY,
-    KeyEvent.KEYCODE_NUMPAD_SUBTRACT,
-    KeyEvent.KEYCODE_NUMPAD_7,
-    KeyEvent.KEYCODE_NUMPAD_8,
-    KeyEvent.KEYCODE_NUMPAD_9,
-    KeyEvent.KEYCODE_NUMPAD_ADD,
-    KeyEvent.KEYCODE_NUMPAD_4,
-    KeyEvent.KEYCODE_NUMPAD_5,
-    KeyEvent.KEYCODE_NUMPAD_6,
-    KeyEvent.KEYCODE_ENTER,
-    KeyEvent.KEYCODE_NUMPAD_1,
-    KeyEvent.KEYCODE_NUMPAD_2,
-    KeyEvent.KEYCODE_NUMPAD_3,
-    KeyEvent.KEYCODE_NUMPAD_0,
-    KeyEvent.KEYCODE_NUMPAD_DOT
-)

@@ -394,6 +394,13 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         crownSessionController.toggleElementsVisibility()
     }
 
+    /** Axi "旋转屏幕": flip this Activity only; never rotates the host display. */
+    fun switchLandscapePortraitScreen() {
+        if (::orientationManager.isInitialized) {
+            orientationManager.switchLandscapePortraitScreen()
+        }
+    }
+
     /** Current visibility of the Crown virtual-key layer, for Axi menu state styling. */
     fun isVirtualKeysVisible(): Boolean =
         controllerManager?.elementController?.areElementsVisible() == true

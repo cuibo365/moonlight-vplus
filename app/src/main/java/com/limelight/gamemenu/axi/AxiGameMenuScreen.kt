@@ -75,13 +75,11 @@ private val DisabledButtonColor = Color(0x1FD5D5D5)
 private val DisabledButtonTextColor = Color(0x59FFFFFF)
 private const val DisabledContentAlpha = 0.35f
 
-// Buttons whose backing feature is not wired up yet: the four toast placeholders plus every
+// Buttons whose backing feature is not wired up yet: the three toast placeholders plus every
 // entry that opens the empty sub-page shell (sidebar "操作" and the remaining feature pages).
-// "鼠标与触控", "快捷键", "触控灵敏度", "虚拟手柄" and "虚拟按键" are wired up and removed
-// from this set. Remove an action from this set to re-enable its button.
+// "鼠标与触控", "快捷键", "触控灵敏度", "虚拟手柄", "虚拟按键", "旋转屏幕" and "显示器"
+// are wired up and removed from this set. Remove an action from this set to re-enable its button.
 private val DisabledActions = setOf(
-    AxiMenuAction.ROTATE,
-    AxiMenuAction.DISPLAY,
     AxiMenuAction.VIRTUAL_MOUSE,
     AxiMenuAction.GAMEPAD_MOUSE,
     AxiMenuAction.SIDEBAR_ACTION,
@@ -236,6 +234,11 @@ internal fun AxiGameMenuScreen(game: Game?, onDismissRequest: () -> Unit) {
                         onBack = { navigator.pop() },
                         modifier = Modifier.weight(1f)
                     )
+                    AxiMenuPage.HOST_DISPLAYS -> AxiDisplayPage(
+                        actions = actions,
+                        onBack = { navigator.pop() },
+                        modifier = Modifier.weight(1f)
+                    )
                     AxiMenuPage.VIRTUAL_KEYS -> AxiVirtualKeysPage(
                         game = game,
                         actions = actions,
@@ -292,13 +295,17 @@ private fun dispatchAxiMenuAction(
             dismiss()
             actions.exitStream()
         }
-        AxiMenuAction.ROTATE -> actions.notifyUnimplemented()
+        AxiMenuAction.ROTATE -> {
+            // Axi dismisses the menu first, then flips the Activity orientation locally.
+            dismiss()
+            actions.rotateScreen()
+        }
         AxiMenuAction.PERF -> actions.togglePerformance()
         AxiMenuAction.VGAMEPAD -> actions.toggleVirtualGamepad()
         AxiMenuAction.VKEYS -> actions.toggleVirtualKeys()
         AxiMenuAction.FULL_KEYBOARD -> actions.toggleFullKeyboard()
         AxiMenuAction.SCREEN_ZOOM -> actions.toggleScreenZoom()
-        AxiMenuAction.DISPLAY -> actions.notifyUnimplemented()
+        AxiMenuAction.DISPLAY -> navigator.push(AxiMenuPage.HOST_DISPLAYS)
         AxiMenuAction.MIC -> actions.toggleMic()
         AxiMenuAction.VIRTUAL_MOUSE -> actions.notifyUnimplemented()
         AxiMenuAction.GAMEPAD_MOUSE -> actions.notifyUnimplemented()
