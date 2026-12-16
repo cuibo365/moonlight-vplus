@@ -166,6 +166,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import com.limelight.utils.SingleToast
 
 class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     OnGenericMotionListener, OnTouchListener, NvConnectionListener, EvdevListener,
@@ -392,6 +393,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     fun toggleVirtualControllerVisibility() {
         crownSessionController.toggleElementsVisibility()
     }
+
+    /** Current visibility of the Crown virtual-key layer, for Axi menu state styling. */
+    fun isVirtualKeysVisible(): Boolean =
+        controllerManager?.elementController?.areElementsVisible() == true
 
     fun toggleBackKeyMenuType() {
         crownSessionController.toggleBackKeyMenuType()
@@ -944,7 +949,22 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun refreshVirtualControllerLayout() {
         val vc = virtualController ?: return
         vc.refreshLayout()
-        vc.show()
+        if (isVirtualControllerVisiblePref()) {
+            vc.show()
+        } else {
+            vc.hide()
+        }
+    }
+
+    private fun isVirtualControllerVisiblePref(): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .getBoolean(VIRTUAL_CONTROLLER_VISIBLE_PREF, false)
+
+    private fun setVirtualControllerVisiblePref(visible: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .edit()
+            .putBoolean(VIRTUAL_CONTROLLER_VISIBLE_PREF, visible)
+            .apply()
     }
 
     /** Whether the resume-stream preference is enabled. */
@@ -1701,6 +1721,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (controllerManager != null) {
             if (prefConfig.enableCrownFeatures) {
                 controllerManager?.refreshLayout()
+                crownSessionController.applyElementsVisibility()
             } else {
                 controllerManager = null
             }
@@ -4323,6 +4344,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         controller.toggleMode()
     }
 
+    /** Whether the legacy Axi performance overlay is currently shown. */
+    fun isAxiPerfOverlayVisible(): Boolean = axiPerfOverlayController?.isVisible == true
+
     fun togglePerformanceOverlay() {
         val nextMode = when (performanceOverlayMode) {
             PerformanceOverlayMode.HIDDEN -> PerformanceOverlayMode.FLOATING
@@ -4452,6 +4476,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
     }
 
+    /** Whether the microphone uplink is actively capturing, for Axi menu state styling. */
+    fun isMicrophoneActive(): Boolean = microphoneManager?.isMicrophoneActive() == true
+
     fun handleMicrophoneMenuAction() {
         if (prefConfig.micMenuActionMode == PreferenceConfiguration.MIC_MENU_ACTION_TOGGLE_MIC) {
             microphoneManager?.toggleMicrophone()
@@ -4465,18 +4492,48 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (virtualController != null && virtualController?.elements?.isNotEmpty() == true) {
             if (isVirtualControllerVisible()) {
                 virtualController?.hide()
-                Toast.makeText(this, getString(R.string.toast_virtual_controller_hidden), Toast.LENGTH_SHORT).show()
+                setVirtualControllerVisiblePref(false)
             } else {
                 virtualController?.show()
-                Toast.makeText(this, getString(R.string.toast_virtual_controller_shown), Toast.LENGTH_SHORT).show()
+                setVirtualControllerVisiblePref(true)
             }
         } else {
-            Toast.makeText(this, getString(R.string.toast_virtual_controller_not_enabled), Toast.LENGTH_SHORT).show()
+            SingleToast.show(this, R.string.toast_virtual_controller_not_enabled)
         }
     }
 
     fun isVirtualControllerVisible(): Boolean =
         virtualController?.elements?.firstOrNull()?.visibility == View.VISIBLE
+
+    /**
+     * Enables or disables the legacy on-screen controller from the Axi gamepad page and
+     * persists `checkbox_show_onscreen_controls`. vplus only builds the controller during
+     * stream setup, so create it on demand here and tear it down live when disabled.
+     */
+    fun setOnscreenControllerEnabled(enabled: Boolean) {
+        prefConfig.onscreenController = enabled
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .edit()
+            .putBoolean(ONSCREEN_CONTROLLER_PREF, enabled)
+            .apply()
+        val existing = virtualController
+        if (enabled) {
+            // Enabling the feature must not force it visible: the persisted visibility
+            // preference decides (hidden by default, toggled from the quick menu row).
+            if (existing == null) {
+                virtualController = VirtualController(
+                    controllerHandler,
+                    streamView.parent as FrameLayout,
+                    this
+                )
+            }
+            refreshVirtualControllerLayout()
+        } else if (existing != null) {
+            existing.removeElements()
+            existing.cleanup()
+            virtualController = null
+        }
+    }
 
     fun initializeControllerManager() {
         val manager = controllerManager ?: ControllerManager(streamView.parent as FrameLayout, this)
@@ -4488,6 +4545,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             manager.keyboardUIController?.isVisible == true
         )
         manager.refreshLayout()
+        crownSessionController.applyElementsVisibility()
     }
 
     /** Launchers and Desktop do not identify the actual game inside the video frame. */
@@ -4545,7 +4603,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val previous = crownAiPreviousConfig?.second ?: return
         if (controllerManager?.pageConfigController?.switchToSessionConfig(previous) == true) {
             crownAiPreviousConfig = null
-            Toast.makeText(this, R.string.crown_ai_undo_done, Toast.LENGTH_SHORT).show()
+            SingleToast.show(this, R.string.crown_ai_undo_done)
         }
     }
 
@@ -4558,7 +4616,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val host = computerUuid ?: return
         if (crownAiLaunchName() != null) {
             CrownAiProfileMemory(this).forget(host, app.appId)
-            Toast.makeText(this, R.string.crown_ai_forgotten, Toast.LENGTH_SHORT).show()
+            SingleToast.show(this, R.string.crown_ai_forgotten)
         }
     }
 
@@ -4617,6 +4675,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     companion object {
         private const val STATE_DISPLAY_SETTINGS_COMMITTED = "display_settings_committed"
         private const val STATE_CROWN_SESSION_CONFIG = "crown_session_config"
+        private const val VIRTUAL_CONTROLLER_VISIBLE_PREF = "virtual_controller_visible"
+        private const val ONSCREEN_CONTROLLER_PREF = "checkbox_show_onscreen_controls"
         private const val HOST_APP_EXIT_TIMEOUT_MS = 10_000L
         val REFERENCE_HORIZ_RES = 1280
         val REFERENCE_VERT_RES = 720

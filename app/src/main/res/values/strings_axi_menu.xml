@@ -35,7 +35,6 @@
     <string name="axi_menu_features">More features</string>
     <string name="axi_menu_touch">Mouse &amp; touch</string>
     <string name="axi_menu_quick">Shortcuts</string>
-    <string name="axi_menu_vgamepad_keys">Virtual pad &amp; keys</string>
     <string name="axi_menu_display_group">Display</string>
     <string name="axi_menu_peripherals">Peripherals</string>
     <string name="axi_menu_file_transfer">File transfer</string>
@@ -101,6 +100,16 @@
     <string name="axi_touch_sens_sensitivity">Sensitivity: %1$d%%</string>
     <string name="axi_touch_sens_distance">Distance: %1$d</string>
     <string name="axi_touch_sens_wheel_speed">Wheel speed: %1$d</string>
+
+    <!-- Virtual gamepad sub-page -->
+    <string name="axi_vgamepad_enable">Enable virtual gamepad</string>
+    <string name="axi_vgamepad_enable_summary">Master switch for the virtual gamepad; turning it off disables the options below</string>
+    <string name="axi_vgamepad_visibility">Show/hide virtual gamepad</string>
+    <string name="axi_vgamepad_visibility_summary">Toggle whether the virtual gamepad is shown on the current screen</string>
+
+    <!-- Virtual keys sub-page (Crown functions) -->
+    <string name="axi_vkeys_crown_enable">Enable Crown</string>
+    <string name="axi_vkeys_crown_enable_summary">Master switch for Crown virtual keys, touch input and profiles</string>
 
     <!-- Legacy (Axi) performance overlay, text taken from that APK -->
     <string name="axi_perf_title">Performance</string>

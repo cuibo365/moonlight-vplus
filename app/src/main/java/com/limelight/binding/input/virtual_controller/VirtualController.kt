@@ -322,18 +322,29 @@ class VirtualController(
         if (hidden) element.visibility = View.INVISIBLE
     }
 
+    private fun rebuildLayoutNow() {
+        if (frameLayout.width <= 0 || frameLayout.height <= 0) return
+        removeElements()
+        VirtualControllerConfigurationLoader.createDefaultLayout(
+            this, context, frameLayout.width, frameLayout.height)
+        VirtualControllerConfigurationLoader.loadFromPreferences(this, context)
+        addOrUpdateSettingsButton()
+    }
+
     fun refreshLayout() {
         settingsButtonPosition.cancelGesture()
         pendingLayoutRefresh?.removeListener()
+        pendingLayoutRefresh = null
+        // While the Axi game menu overlay is open the host frame does not draw, so a
+        // pre-draw listener would leave `elements` empty until the menu is dismissed.
+        // Build synchronously when the stream layout is already measured.
+        if (frameLayout.width > 0 && frameLayout.height > 0 && frameLayout.isLaidOut) {
+            rebuildLayoutNow()
+            return
+        }
         pendingLayoutRefresh = OneShotPreDrawListener.add(frameLayout) {
             pendingLayoutRefresh = null
-            if (frameLayout.width > 0 && frameLayout.height > 0) {
-                removeElements()
-                VirtualControllerConfigurationLoader.createDefaultLayout(
-                    this, context, frameLayout.width, frameLayout.height)
-                VirtualControllerConfigurationLoader.loadFromPreferences(this, context)
-                addOrUpdateSettingsButton()
-            }
+            rebuildLayoutNow()
         }
     }
 

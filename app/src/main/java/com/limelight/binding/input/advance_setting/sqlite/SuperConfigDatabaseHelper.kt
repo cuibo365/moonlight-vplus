@@ -444,6 +444,44 @@ class SuperConfigDatabaseHelper(context: Context?) :
         return if (committed) 0 else -1
     }
 
+    /**
+     * Import an exported profile straight into a fixed config id. Used to seed the built-in
+     * default profile (id = 0) from a bundled asset; the row is created if missing, otherwise
+     * updated, and elements are appended with new ids just like [importConfig].
+     */
+    fun importConfigInto(configString: String, targetConfigId: Long): Int {
+        val gson = configGson()
+        val exportFile = try {
+            gson.fromJson(configString, ExportFile::class.java) ?: return -1
+        } catch (_: Exception) {
+            return -1
+        }
+        if (!hasValidChecksum(exportFile)) return -2
+        val settings: ContentValues
+        val elements: Array<ContentValues>
+        try {
+            if (!upgradeExportedConfig(exportFile, gson)) return -3
+            settings = gson.fromJson(exportFile.settings, ContentValues::class.java) ?: return -1
+            elements = gson.fromJson(exportFile.elements, Array<ContentValues>::class.java) ?: return -1
+            sanitizeDirectConfigActions(elements, false)
+        } catch (_: Exception) {
+            return -1
+        }
+        val committed = writeConfigTransaction {
+            settings.remove(PageConfigController.COLUMN_LONG_CONFIG_ID)
+            settings.put(PageConfigController.COLUMN_LONG_CONFIG_ID, targetConfigId)
+            applyNewConfigDefaults(settings)
+            val updated = writableDataBase.update(
+                "config", settings, "config_id = ?", arrayOf(targetConfigId.toString())
+            )
+            if (updated == 0) {
+                writableDataBase.insertOrThrow("config", null, settings)
+            }
+            insertImportedElements(targetConfigId, elements)
+        }
+        return if (committed) 0 else -1
+    }
+
     fun mergeConfig(configString: String, existConfigId: Long): Int {
         val gson = configGson()
         val exportFile = try {

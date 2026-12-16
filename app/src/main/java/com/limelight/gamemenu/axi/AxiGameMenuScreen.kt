@@ -69,22 +69,22 @@ private val DrawerColor = Color(0xE6272727)
 private val SidebarColor = Color(0x99000000)
 private val ButtonNormalColor = Color(0x35D5D5D5)
 private val ButtonPressedColor = Color(0xFF8C99E6)
+private val ButtonActiveColor = Color(0xFF6EC304)
 private val ButtonTextColor = Color(0xFFFFFFFF)
 private val DisabledButtonColor = Color(0x1FD5D5D5)
 private val DisabledButtonTextColor = Color(0x59FFFFFF)
 private const val DisabledContentAlpha = 0.35f
 
 // Buttons whose backing feature is not wired up yet: the four toast placeholders plus every
-// entry that opens the empty sub-page shell (sidebar "操作" and the six remaining feature
-// pages). "鼠标与触控", "快捷键" and "触控灵敏度" are wired up and removed from this set.
-// Remove an action from this set to re-enable its button.
+// entry that opens the empty sub-page shell (sidebar "操作" and the remaining feature pages).
+// "鼠标与触控", "快捷键", "触控灵敏度", "虚拟手柄" and "虚拟按键" are wired up and removed
+// from this set. Remove an action from this set to re-enable its button.
 private val DisabledActions = setOf(
     AxiMenuAction.ROTATE,
     AxiMenuAction.DISPLAY,
     AxiMenuAction.VIRTUAL_MOUSE,
     AxiMenuAction.GAMEPAD_MOUSE,
     AxiMenuAction.SIDEBAR_ACTION,
-    AxiMenuAction.VGAMEPAD_KEYS,
     AxiMenuAction.DISPLAY_GROUP,
     AxiMenuAction.PERIPHERALS,
     AxiMenuAction.FILE_TRANSFER,
@@ -135,7 +135,8 @@ private val SidebarButtons = listOf(
 private val FeatureButtons = listOf(
     AxiMenuButtonSpec(R.string.axi_menu_touch, R.drawable.ic_axi_touch, AxiMenuAction.TOUCH),
     AxiMenuButtonSpec(R.string.axi_menu_quick, R.drawable.ic_axi_quick, AxiMenuAction.QUICK),
-    AxiMenuButtonSpec(R.string.axi_menu_vgamepad_keys, R.drawable.ic_axi_game_pad, AxiMenuAction.VGAMEPAD_KEYS),
+    AxiMenuButtonSpec(R.string.axi_menu_vgamepad, R.drawable.ic_axi_game_pad, AxiMenuAction.VIRTUAL_GAMEPAD_SETTINGS),
+    AxiMenuButtonSpec(R.string.axi_menu_vkeys, R.drawable.ic_axi_vkeyboard, AxiMenuAction.VIRTUAL_KEYS_SETTINGS),
     AxiMenuButtonSpec(R.string.axi_menu_display_group, R.drawable.ic_axi_game_pad_display, AxiMenuAction.DISPLAY_GROUP),
     AxiMenuButtonSpec(R.string.axi_menu_peripherals, R.drawable.ic_axi_game_pad_device, AxiMenuAction.PERIPHERALS),
     AxiMenuButtonSpec(R.string.axi_menu_file_transfer, R.drawable.ic_axi_file_transfer, AxiMenuAction.FILE_TRANSFER),
@@ -155,6 +156,17 @@ internal fun AxiGameMenuScreen(game: Game?, onDismissRequest: () -> Unit) {
     // Axi's shortcut editor is a full-screen dialog rather than a drawer sub-page.
     var quickEditorOpen by remember { mutableStateOf(false) }
     var quickListVersion by remember { mutableIntStateOf(0) }
+    // State-type top-row buttons (PERF / VGAMEPAD / VKEYS / SCREEN_ZOOM / MIC)
+    // paint blue while ON/visible. Poll the live Game state while the menu is open so changes
+    // from permission dialogs or other callbacks are reflected without reopening the menu.
+    var activeActions by remember(game) { mutableStateOf(activeAxiActions(game)) }
+    LaunchedEffect(game) {
+        while (true) {
+            delay(300)
+            val next = activeAxiActions(game)
+            if (next != activeActions) activeActions = next
+        }
+    }
     BackHandler {
         if (!navigator.pop()) {
             onDismissRequest()
@@ -189,10 +201,12 @@ internal fun AxiGameMenuScreen(game: Game?, onDismissRequest: () -> Unit) {
             if (page == AxiMenuPage.ROOT) {
                 val onAction: (AxiMenuAction) -> Unit = { action ->
                     dispatchAxiMenuAction(action, actions, navigator, onDismissRequest)
+                    activeActions = activeAxiActions(game)
                 }
                 AxiMenuContent(
                     modifier = Modifier.weight(1f),
                     onAction = onAction,
+                    activeActions = activeActions,
                     onPerfLongPress = { actions.togglePerformanceMode() }
                 )
                 AxiMenuSidebar(modifier = Modifier.width(64.dp), onAction = onAction)
@@ -215,6 +229,18 @@ internal fun AxiGameMenuScreen(game: Game?, onDismissRequest: () -> Unit) {
                     AxiMenuPage.TOUCH_SENSITIVITY -> AxiTouchSensitivityPage(
                         game = game,
                         onBack = { navigator.pop() },
+                        modifier = Modifier.weight(1f)
+                    )
+                    AxiMenuPage.VIRTUAL_GAMEPAD -> AxiVirtualGamepadPage(
+                        game = game,
+                        onBack = { navigator.pop() },
+                        modifier = Modifier.weight(1f)
+                    )
+                    AxiMenuPage.VIRTUAL_KEYS -> AxiVirtualKeysPage(
+                        game = game,
+                        actions = actions,
+                        onBack = { navigator.pop() },
+                        onDismissMenu = onDismissRequest,
                         modifier = Modifier.weight(1f)
                     )
                     else -> AxiSubPage(
@@ -297,7 +323,8 @@ private fun dispatchAxiMenuAction(
         }
         AxiMenuAction.TOUCH -> navigator.push(AxiMenuPage.TOUCH)
         AxiMenuAction.QUICK -> navigator.push(AxiMenuPage.QUICK_KEYS)
-        AxiMenuAction.VGAMEPAD_KEYS -> navigator.push(AxiMenuPage.VIRTUAL_PAD)
+        AxiMenuAction.VIRTUAL_GAMEPAD_SETTINGS -> navigator.push(AxiMenuPage.VIRTUAL_GAMEPAD)
+        AxiMenuAction.VIRTUAL_KEYS_SETTINGS -> navigator.push(AxiMenuPage.VIRTUAL_KEYS)
         AxiMenuAction.DISPLAY_GROUP -> navigator.push(AxiMenuPage.DISPLAY)
         AxiMenuAction.PERIPHERALS -> navigator.push(AxiMenuPage.PERIPHERALS)
         AxiMenuAction.FILE_TRANSFER -> navigator.push(AxiMenuPage.FILE_TRANSFER)
@@ -307,10 +334,22 @@ private fun dispatchAxiMenuAction(
     }
 }
 
+private fun activeAxiActions(game: Game?): Set<AxiMenuAction> {
+    if (game == null) return emptySet()
+    return buildSet {
+        if (game.isAxiPerfOverlayVisible()) add(AxiMenuAction.PERF)
+        if (game.isVirtualControllerVisible()) add(AxiMenuAction.VGAMEPAD)
+        if (game.isVirtualKeysVisible()) add(AxiMenuAction.VKEYS)
+        if (game.getisTouchOverrideEnabled()) add(AxiMenuAction.SCREEN_ZOOM)
+        if (game.isMicrophoneActive()) add(AxiMenuAction.MIC)
+    }
+}
+
 @Composable
 private fun AxiMenuContent(
     modifier: Modifier,
     onAction: (AxiMenuAction) -> Unit,
+    activeActions: Set<AxiMenuAction>,
     onPerfLongPress: () -> Unit
 ) {
     Column(
@@ -321,9 +360,9 @@ private fun AxiMenuContent(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             AxiMenuHeader()
-            AxiActionRow(ActionRowOne, onAction, onPerfLongPress)
-            AxiActionRow(ActionRowTwo, onAction)
-            AxiActionRow(ActionRowThree, onAction)
+            AxiActionRow(ActionRowOne, onAction, activeActions, onPerfLongPress)
+            AxiActionRow(ActionRowTwo, onAction, activeActions)
+            AxiActionRow(ActionRowThree, onAction, activeActions)
             Text(
                 text = stringResource(R.string.axi_menu_features),
                 color = ButtonTextColor,
@@ -440,6 +479,7 @@ private fun batteryPercent(intent: Intent?): Int {
 private fun AxiActionRow(
     items: List<AxiMenuButtonSpec>,
     onAction: (AxiMenuAction) -> Unit,
+    activeActions: Set<AxiMenuAction>,
     onPerfLongPress: () -> Unit = {}
 ) {
     Row(
@@ -448,7 +488,13 @@ private fun AxiActionRow(
     ) {
         items.forEach { spec ->
             val longPress = if (spec.action == AxiMenuAction.PERF) onPerfLongPress else null
-            AxiGridButton(spec, Modifier.weight(1f), onAction, longPress)
+            AxiGridButton(
+                spec = spec,
+                modifier = Modifier.weight(1f),
+                onAction = onAction,
+                onLongPress = longPress,
+                active = spec.action in activeActions
+            )
         }
     }
 }
@@ -459,7 +505,8 @@ private fun AxiGridButton(
     spec: AxiMenuButtonSpec,
     modifier: Modifier = Modifier,
     onAction: (AxiMenuAction) -> Unit,
-    onLongPress: (() -> Unit)? = null
+    onLongPress: (() -> Unit)? = null,
+    active: Boolean = false
 ) {
     val enabled = spec.action !in DisabledActions
     val interaction = remember { MutableInteractionSource() }
@@ -472,6 +519,7 @@ private fun AxiGridButton(
                 when {
                     !enabled -> DisabledButtonColor
                     pressed -> ButtonPressedColor
+                    active -> ButtonActiveColor
                     else -> ButtonNormalColor
                 }
             )

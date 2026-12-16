@@ -72,6 +72,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import com.limelight.utils.SingleToast
 
 /** Owns one interactive draft and one request at a time in the current Game menu. */
 internal class CrownAiLayoutSheet(
@@ -337,7 +338,7 @@ internal class CrownAiLayoutSheet(
             if (!isCurrentSession() || viewport != Viewport.read(game) ||
                 (showFrame && !canUseFrame()) ||
                 !configController.switchToSessionConfig(id)) {
-                Toast.makeText(game, R.string.crown_ai_saved_only, Toast.LENGTH_LONG).show()
+                SingleToast.show(game, R.string.crown_ai_saved_only, Toast.LENGTH_LONG)
                 dialog?.dismiss()
                 return@launch
             }

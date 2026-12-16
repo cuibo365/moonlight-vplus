@@ -1,7 +1,9 @@
 package com.limelight
 
-import android.widget.Toast
+import androidx.preference.PreferenceManager
 import com.limelight.binding.input.advance_setting.ControllerManager
+import com.limelight.binding.input.advance_setting.element.ElementController
+import com.limelight.utils.SingleToast
 
 class CrownSessionController(
     private val game: Game,
@@ -10,21 +12,42 @@ class CrownSessionController(
     var backKeyMenuMode: Game.BackKeyMenuMode = Game.BackKeyMenuMode.GAME_MENU
         private set
 
-    private var elementsVisible = true
+    private fun isElementsVisiblePref(): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(game)
+            .getBoolean(ElementController.PREF_CROWN_ELEMENTS_VISIBLE, false)
+
+    private fun setElementsVisiblePref(visible: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(game)
+            .edit()
+            .putBoolean(ElementController.PREF_CROWN_ELEMENTS_VISIBLE, visible)
+            .apply()
+    }
 
     fun setBackKeyMenuMode(mode: Game.BackKeyMenuMode) {
         backKeyMenuMode = mode
     }
 
     fun toggleElementsVisibility() {
+        if (!game.isCrownFeatureEnabled) return
         val elementController = controllerManagerProvider()?.elementController ?: return
-        elementsVisible = !elementsVisible
-        if (elementsVisible) {
+        val visible = !isElementsVisiblePref()
+        setElementsVisiblePref(visible)
+        if (visible) {
             elementController.showAllElementsForTest()
-            Toast.makeText(game, game.getString(R.string.toast_elements_visible), Toast.LENGTH_SHORT).show()
+            SingleToast.show(game, R.string.toast_elements_visible)
         } else {
             elementController.hideAllElementsForTest()
-            Toast.makeText(game, game.getString(R.string.toast_elements_hidden), Toast.LENGTH_SHORT).show()
+            SingleToast.show(game, R.string.toast_elements_hidden)
+        }
+    }
+
+    /** Applies the persisted whole-set visibility to the Crown element layer. */
+    fun applyElementsVisibility() {
+        val elementController = controllerManagerProvider()?.elementController ?: return
+        if (isElementsVisiblePref()) {
+            elementController.showAllElementsForTest()
+        } else {
+            elementController.hideAllElementsForTest()
         }
     }
 
@@ -38,13 +61,12 @@ class CrownSessionController(
 
     private fun enterCrownMode() {
         backKeyMenuMode = Game.BackKeyMenuMode.CROWN_MODE
-        elementsVisible = true
         controllerManagerProvider()?.elementController?.showAllElementsForTest()
-        Toast.makeText(game, game.getString(R.string.toast_back_key_menu_switch_2), Toast.LENGTH_SHORT).show()
+        SingleToast.show(game, R.string.toast_back_key_menu_switch_2)
     }
 
     private fun exitCrownMode() {
         backKeyMenuMode = Game.BackKeyMenuMode.GAME_MENU
-        Toast.makeText(game, game.getString(R.string.toast_back_key_menu_switch_1), Toast.LENGTH_SHORT).show()
+        SingleToast.show(game, R.string.toast_back_key_menu_switch_1)
     }
 }

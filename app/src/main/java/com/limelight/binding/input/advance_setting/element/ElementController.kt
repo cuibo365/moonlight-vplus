@@ -248,6 +248,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         private val CROWN_DETAIL_ACTION_BAR_TAG = "crown_detail_action_bar"
         private val CROWN_INSPECTOR_COMPACT_TAG = "crown_inspector_compact"
         private val PREF_CROWN_ALIGNMENT_SNAP_ENABLED = "crown_alignment_snap_enabled"
+        const val PREF_CROWN_ELEMENTS_VISIBLE = "crown_elements_visible"
         private const val ALIGNMENT_SNAP_THRESHOLD_DP = 8
         private const val IDLE_FADE_TIMEOUT_MS = 3000L
         private const val IDLE_FADE_ALPHA = 0.32f
@@ -281,6 +282,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
             elementsLayout.setVisibility(View.VISIBLE)
         }
     }
+
+    /** 容器当前是否可见（供菜单状态样式读取）。 */
+    fun areElementsVisible(): Boolean = elementsLayout.visibility == View.VISIBLE
 
     // 设置拖动编辑开关的方法
     fun setDragEditEnabled(enabled: Boolean) {
@@ -698,6 +702,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val returnToGameMenu = returnToGameMenuAfterEdit
         returnToGameMenuAfterEdit = null
         changeMode(Mode.Normal)
+        if (game != null) {
+            val visible = PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean(PREF_CROWN_ELEMENTS_VISIBLE, false)
+            if (visible) {
+                elementsLayout.setVisibility(View.VISIBLE)
+            } else {
+                elementsLayout.setVisibility(View.INVISIBLE)
+            }
+        }
         val activeGame = game
         if (activeGame != null) {
             controllerManager.pageSuperMenuController!!.open()
@@ -2052,6 +2065,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         multiSelection.clear()
         armedStyle = null
         tapToBindMode = false
+        // Editing needs the element layer on screen even when the persisted visibility is hidden.
+        elementsLayout.setVisibility(View.VISIBLE)
         changeMode(Mode.Edit)
         open()
         floatingToolbarController.onModeChanged(Mode.Edit)

@@ -1,6 +1,5 @@
 package com.limelight.gamemenu.axi
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -132,12 +131,6 @@ internal fun AxiTouchPage(
                                 AxiMouseRow.DESKTOP_MOUSE_MODE -> {
                                     val enable = !game.prefConfig.absoluteMouseMode
                                     game.setExternalMouseDesktopMode(enable)
-                                    Toast.makeText(
-                                        game,
-                                        if (enable) R.string.toast_absolute_mouse_mode_enabled
-                                        else R.string.toast_relative_mouse_mode_enabled,
-                                        Toast.LENGTH_SHORT
-                                    ).show()
                                 }
                                 AxiMouseRow.TOGGLE_HOST_CURSOR -> actions.toggleRemoteMouse()
                                 else -> Unit

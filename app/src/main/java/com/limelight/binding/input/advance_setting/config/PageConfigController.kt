@@ -134,17 +134,39 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         configIds = controllerManager.superConfigDatabaseHelper!!.queryAllConfigIds()
         //判断是否有default布局
         if (!configIds.contains(0L)) {
-            val contentValues = ContentValues()
-            contentValues.put(COLUMN_LONG_CONFIG_ID, 0L)
-            contentValues.put(COLUMN_STRING_CONFIG_NAME, "default")
-            //保存到数据库中
-            controllerManager.superConfigDatabaseHelper!!.insertConfig(contentValues)
+            if (!seedDefaultConfigFromAsset()) {
+                val contentValues = ContentValues()
+                contentValues.put(COLUMN_LONG_CONFIG_ID, 0L)
+                contentValues.put(COLUMN_STRING_CONFIG_NAME, "default")
+                //保存到数据库中
+                controllerManager.superConfigDatabaseHelper!!.insertConfig(contentValues)
+            }
             configIds = controllerManager.superConfigDatabaseHelper!!.queryAllConfigIds()
         }
         configNames.clear()
         for (configId in configIds) {
             val name = controllerManager.superConfigDatabaseHelper!!.queryConfigAttribute(configId, COLUMN_STRING_CONFIG_NAME, "default") as String
             configNames.add(name)
+        }
+    }
+
+    /** Seeds the built-in default profile from the bundled Crown bundle; returns false on any failure. */
+    private fun seedDefaultConfigFromAsset(): Boolean {
+        return try {
+            val bundleText = context.assets.open(DEFAULT_CONFIG_ASSET)
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            val payload = CrownProfileShareManager.parseImportText(bundleText).payload
+            val errorCode = controllerManager.superConfigDatabaseHelper!!.importConfigInto(payload, 0L)
+            if (errorCode != 0) {
+                Log.w(TAG, "Failed to seed default Crown config from $DEFAULT_CONFIG_ASSET (error=$errorCode)")
+                false
+            } else {
+                true
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to load bundled default Crown config $DEFAULT_CONFIG_ASSET", e)
+            false
         }
     }
 
@@ -616,6 +638,8 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     fun hasNavigationFocus(): Boolean = pageConfig.hasFocus() && pageConfig.isShown
 
     companion object {
+        private const val TAG = "PageConfigController"
+        private const val DEFAULT_CONFIG_ASSET = "crown/default.crown.json"
         private val PROFILE_NAME_PATTERN = Regex("^.{1,10}$")
         private const val CURRENT_CONFIG_KEY = "current_config_id"
         const val COLUMN_STRING_CONFIG_NAME = CrownProfileSchema.CONFIG_NAME_KEY

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,11 @@ import kotlin.math.roundToInt
  * real back-button entry.
  */
 internal const val AXI_MENU_FAB_ENABLED = true
+
+/** Lets other Axi pages (e.g. exit-edit-mode callback) reopen the replica menu from its host. */
+internal object AxiMenuHost {
+    var show: (() -> Unit)? = null
+}
 
 private const val FAB_PREFS = "axi_menu_fab"
 private const val PREF_X = "x_fraction"
@@ -94,6 +100,19 @@ private fun AxiMenuFabHost(activity: Activity) {
     }
     val density = LocalDensity.current
     var menuOpen by remember { mutableStateOf(false) }
+
+    DisposableEffect(activity) {
+        val opener: () -> Unit = {
+            if (!menuOpen) {
+                menuOpen = true
+                showAxiGameMenuDialog(activity) { menuOpen = false }
+            }
+        }
+        AxiMenuHost.show = opener
+        onDispose {
+            if (AxiMenuHost.show === opener) AxiMenuHost.show = null
+        }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val widthPx = constraints.maxWidth.toFloat()

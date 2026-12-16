@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -170,7 +171,7 @@ internal fun LoginScreen(
                     label = stringResource(R.string.home_login_field_device),
                     supporting = stringResource(R.string.home_login_field_device_hint),
                     placeholder = stringResource(R.string.home_login_field_device_placeholder),
-                    keyboardType = KeyboardType.Text,
+                    keyboardType = KeyboardType.Ascii,
                     enabled = !busy,
                     onDone = submit
                 )
@@ -193,7 +194,7 @@ internal fun LoginScreen(
                     onValueChange = { networkName = it },
                     label = stringResource(R.string.home_login_field_name),
                     supporting = stringResource(R.string.home_login_field_name_hint),
-                    keyboardType = KeyboardType.Text,
+                    keyboardType = KeyboardType.Ascii,
                     enabled = !busy,
                     onDone = submit
                 )
@@ -234,7 +235,9 @@ internal fun LoginScreen(
                     },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Next
+                        imeAction = ImeAction.Next,
+                        autoCorrectEnabled = false,
+                        capitalization = KeyboardCapitalization.None
                     ),
                     keyboardActions = KeyboardActions(onDone = { submit() })
                 )
@@ -246,7 +249,7 @@ internal fun LoginScreen(
                     label = stringResource(R.string.home_login_field_ip),
                     supporting = stringResource(R.string.home_login_field_ip_hint),
                     placeholder = stringResource(R.string.home_login_field_ip_placeholder),
-                    keyboardType = KeyboardType.Text,
+                    keyboardType = KeyboardType.Decimal,
                     enabled = !busy,
                     onDone = submit
                 )
@@ -326,7 +329,9 @@ private fun LoginField(
         supportingText = { Text(supporting) },
         keyboardOptions = KeyboardOptions(
             keyboardType = keyboardType,
-            imeAction = ImeAction.Next
+            imeAction = ImeAction.Next,
+            autoCorrectEnabled = false,
+            capitalization = KeyboardCapitalization.None
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() })
     )

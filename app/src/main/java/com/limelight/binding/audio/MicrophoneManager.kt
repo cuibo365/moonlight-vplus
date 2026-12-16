@@ -154,12 +154,12 @@ class MicrophoneManager(
         resumeMicrophone(persistState = false)
     }
 
-    fun toggleMicrophone() {
+    fun toggleMicrophone(showFeedback: Boolean = true) {
         if (!checkMicrophonePermission()) return
 
         if (microphoneStream != null) {
             if (microphoneStream!!.isRunning()) {
-                pauseMicrophone()
+                pauseMicrophone(showFeedback)
             } else {
                 resumeMicrophone()
             }
@@ -176,11 +176,11 @@ class MicrophoneManager(
         updateMicrophoneButtonState()
     }
 
-    fun pauseMicrophone() {
+    fun pauseMicrophone(showFeedback: Boolean = true) {
         cancelInputSwitch()
         if (microphoneStream != null && microphoneStream!!.isRunning()) {
             microphoneStream!!.pause()
-            showMessage(context.getString(R.string.mic_disabled))
+            if (showFeedback) showMessage(context.getString(R.string.mic_disabled))
             notifyStateChange(false)
             updateMicrophoneButtonState()
         }

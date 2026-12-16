@@ -35,7 +35,6 @@
     <string name="axi_menu_features">特色功能</string>
     <string name="axi_menu_touch">鼠标与触控</string>
     <string name="axi_menu_quick">快捷键</string>
-    <string name="axi_menu_vgamepad_keys">虚拟手柄与按键</string>
     <string name="axi_menu_display_group">显示</string>
     <string name="axi_menu_peripherals">外设</string>
     <string name="axi_menu_file_transfer">文件传输</string>
@@ -101,6 +100,16 @@
     <string name="axi_touch_sens_sensitivity">灵敏度：%1$d%%</string>
     <string name="axi_touch_sens_distance">距离：%1$d</string>
     <string name="axi_touch_sens_wheel_speed">滚轮速度：%1$d</string>
+
+    <!-- 虚拟手柄子页 -->
+    <string name="axi_vgamepad_enable">启用虚拟手柄</string>
+    <string name="axi_vgamepad_enable_summary">虚拟手柄总开关，关闭后下方选项全部禁用</string>
+    <string name="axi_vgamepad_visibility">显示/隐藏虚拟手柄</string>
+    <string name="axi_vgamepad_visibility_summary">切换虚拟手柄在当前画面上的显示状态</string>
+
+    <!-- 虚拟按键子页（王冠功能） -->
+    <string name="axi_vkeys_crown_enable">启用王冠</string>
+    <string name="axi_vkeys_crown_enable_summary">王冠虚拟按键、触控输入与配置的总开关</string>
 
     <!-- 旧版（Axi）性能信息浮层，文案按原 APK -->
     <string name="axi_perf_title">性能信息</string>

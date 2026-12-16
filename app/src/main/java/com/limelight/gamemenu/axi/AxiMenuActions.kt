@@ -4,9 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
-import android.widget.Toast
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -16,8 +16,11 @@ import com.limelight.R
 import com.limelight.StreamActionExecutor
 import com.limelight.binding.input.KeyboardTranslator
 import com.limelight.binding.input.advance_setting.config.PageConfigController
+import com.limelight.gamemenu.CrownAiLayoutSheet
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.TouchModePreset
+import com.limelight.ui.UiDismissKeyHandler
+import com.limelight.utils.SingleToast
 
 /**
  * Bridges the legacy (Axi) menu buttons to vplus' existing game actions.
@@ -61,7 +64,81 @@ internal class AxiMenuActions(private val game: Game?) {
     }
 
     fun toggleVirtualKeys() {
-        game?.toggleVirtualControllerVisibility()
+        val g = game ?: return
+        if (!g.isCrownFeatureEnabled || g.controllerManager?.elementController == null) {
+            SingleToast.show(g, R.string.toast_crown_not_enabled)
+            return
+        }
+        g.toggleVirtualControllerVisibility()
+    }
+
+    // ---- 虚拟按键（来自旧版返回菜单「王冠功能」二级菜单） ----
+
+    /** Master Crown switch; unlike the legacy GameMenu toggle this also persists the preference. */
+    fun setCrownFeatureEnabled(enabled: Boolean) {
+        val g = game ?: return
+        g.isCrownFeatureEnabled = enabled
+        PreferenceManager.getDefaultSharedPreferences(g).edit {
+            putBoolean(CROWN_FEATURE_PREF, enabled)
+        }
+    }
+
+    fun toggleCrownTouch(): Boolean {
+        val g = game ?: return false
+        g.controllerManager?.pageConfigController?.toggleTouchEnabled() ?: return false
+        return true
+    }
+
+    fun openCrownConfig() {
+        val g = game ?: return
+        g.setcurrentBackKeyMenu(Game.BackKeyMenuMode.NO_MENU_LOCKED)
+        g.controllerManager?.pageConfigController?.open()
+    }
+
+    fun enterCrownEditMode(onReturnToMenu: () -> Unit) {
+        val g = game ?: return
+        val cm = g.controllerManager ?: return
+        g.toggleBackKeyMenuType()
+        g.setcurrentBackKeyMenu(Game.BackKeyMenuMode.NO_MENU)
+        cm.elementController?.enterEditMode { onReturnToMenu() }
+        cm.superPagesController?.let { spc ->
+            if (spc.pageNow === spc.pageNull) spc.returnOperation()
+        }
+    }
+
+    fun toggleCrownBackKeyMenu() {
+        game?.toggleBackKeyMenuType()
+    }
+
+    fun undoCrownAiProfile() {
+        game?.undoCrownAiProfile()
+    }
+
+    fun forgetCrownAiProfile() {
+        game?.forgetCrownAiProfile()
+    }
+
+    fun clearCrownAiFramePermission() {
+        game?.let { CrownAiLayoutSheet.clearFramePermission(it) }
+    }
+
+    /** Opens vplus' Crown AI layout sheet above the Axi menu, mirroring GameMenu.showCrownAiLayout. */
+    fun showCrownAiLayout(
+        isMenuOpen: () -> Boolean,
+        onUseExisting: () -> Unit,
+        onApplied: (String) -> Unit
+    ) {
+        val g = game ?: return
+        val flow = CrownAiLayoutSheet(g, isMenuOpen, onUseExisting, onApplied)
+        val dialog = flow.show()
+        val dismissKey = { event: KeyEvent ->
+            UiDismissKeyHandler.handle(event.action, event.keyCode) {
+                if (!flow.handleBack()) dialog.cancel()
+            }
+        }
+        dialog.setOnKeyListener { _, _, event -> dismissKey(event) }
+        dialog.setOnDismissListener { flow.close() }
+        flow.start()
     }
 
     fun toggleFullKeyboard() {
@@ -141,8 +218,14 @@ internal class AxiMenuActions(private val game: Game?) {
         }
     }
 
+    /** Legacy Axi "麦克风": directly toggles the microphone uplink, never show/hide a button. */
     fun toggleMic() {
-        game?.handleMicrophoneMenuAction()
+        val g = game ?: return
+        if (!g.prefConfig.enableMic || g.microphoneManager == null) {
+            SingleToast.show(g, R.string.toast_enable_mic_redirect)
+            return
+        }
+        g.microphoneManager?.toggleMicrophone(showFeedback = false)
     }
 
     /** "画面缩放" maps to vplus' pan/zoom toggle (touch override). */
@@ -150,11 +233,6 @@ internal class AxiMenuActions(private val game: Game?) {
         val g = game ?: return
         val enable = !g.getisTouchOverrideEnabled()
         g.setisTouchOverrideEnabled(enable)
-        Toast.makeText(
-            g,
-            if (enable) R.string.toast_pan_zoom_enabled else R.string.toast_pan_zoom_disabled,
-            Toast.LENGTH_SHORT
-        ).show()
     }
 
     // ---- 鼠标与触控（复用 vplus 触控模式与灵敏度预设） ----
@@ -252,7 +330,7 @@ internal class AxiMenuActions(private val game: Game?) {
 
     fun notifyUnimplemented() {
         val g = game ?: return
-        Toast.makeText(g, R.string.axi_menu_todo_toast, Toast.LENGTH_SHORT).show()
+        SingleToast.show(g, R.string.axi_menu_todo_toast)
     }
 
     private fun sendKeys(vararg keys: Short): Boolean =
@@ -272,5 +350,8 @@ internal class AxiMenuActions(private val game: Game?) {
         const val KEYBOARD_VERIFY_DELAY_MS = 300L
 
         const val MAX_KEYBOARD_SHOW_RETRIES = 4
+
+        /** SharedPreferences key read by PreferenceConfiguration for the Crown feature switch. */
+        const val CROWN_FEATURE_PREF = "checkbox_show_onscreen_keyboard"
     }
 }

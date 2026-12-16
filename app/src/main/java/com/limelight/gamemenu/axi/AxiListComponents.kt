@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,9 +71,10 @@ internal fun AxiListRow(
     selected: Boolean = false,
     italicTitle: Boolean = false,
     onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true
 ) {
-    val clickable = onClick != null || onLongClick != null
+    val clickable = enabled && (onClick != null || onLongClick != null)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Row(
@@ -81,8 +84,9 @@ internal fun AxiListRow(
             .clip(RoundedCornerShape(4.dp))
             .background(
                 when {
-                    selected -> AxiRowSelectedColor
-                    pressed -> AxiRowPressedColor
+                    !enabled -> AxiRowDisabledColor
+                    selected && enabled -> AxiRowSelectedColor
+                    pressed && clickable -> AxiRowPressedColor
                     else -> AxiRowNormalColor
                 }
             )
@@ -99,7 +103,7 @@ internal fun AxiListRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = AxiRowTextColor,
+                color = if (enabled) AxiRowTextColor else AxiRowDisabledTextColor,
                 fontSize = 13.sp,
                 fontStyle = if (italicTitle) FontStyle.Italic else FontStyle.Normal,
                 maxLines = 2
@@ -108,7 +112,7 @@ internal fun AxiListRow(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    color = AxiRowSecondaryColor,
+                    color = if (enabled) AxiRowSecondaryColor else AxiRowDisabledTextColor,
                     fontSize = 10.sp,
                     lineHeight = 14.sp
                 )
@@ -121,12 +125,84 @@ internal fun AxiListRow(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = trailingText,
-                color = AxiRowSecondaryColor,
+                color = if (enabled) AxiRowSecondaryColor else AxiRowDisabledTextColor,
                 fontSize = 11.sp,
                 maxLines = 1,
                 softWrap = false
             )
         }
+    }
+}
+
+/** List row with a trailing Material3 switch; tapping anywhere on the row flips the value. */
+@Composable
+internal fun AxiSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    enabled: Boolean = true
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(
+                when {
+                    !enabled -> AxiRowDisabledColor
+                    pressed -> AxiRowPressedColor
+                    else -> AxiRowNormalColor
+                }
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interaction,
+                indication = null
+            ) { onCheckedChange(!checked) }
+            .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = if (enabled) AxiRowTextColor else AxiRowDisabledTextColor,
+                fontSize = 13.sp,
+                maxLines = 2
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = if (enabled) AxiRowSecondaryColor else AxiRowDisabledTextColor,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF8C99E6),
+                checkedBorderColor = Color(0xFF8C99E6),
+                uncheckedThumbColor = Color(0xFFD5D5D5),
+                uncheckedTrackColor = Color(0x35D5D5D5),
+                uncheckedBorderColor = Color(0x66FFFFFF),
+                disabledCheckedThumbColor = AxiRowDisabledTextColor,
+                disabledCheckedTrackColor = AxiRowDisabledColor,
+                disabledCheckedBorderColor = AxiRowDisabledColor,
+                disabledUncheckedThumbColor = AxiRowDisabledTextColor,
+                disabledUncheckedTrackColor = AxiRowDisabledColor,
+                disabledUncheckedBorderColor = AxiRowDisabledColor
+            )
+        )
     }
 }
 

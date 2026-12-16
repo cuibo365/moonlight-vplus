@@ -2,7 +2,6 @@ package com.limelight.gamemenu.axi
 
 import android.content.Context
 import android.view.KeyEvent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -53,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.limelight.Game
 import com.limelight.R
 import com.limelight.utils.KeyCodeMapper
+import com.limelight.utils.SingleToast
 
 private const val AXI_QUICK_MAX_KEYS = 5
 private const val AXI_QUICK_NAME_MAX_LENGTH = 24
@@ -106,7 +106,7 @@ internal fun AxiQuickKeysPage(
         onAdd = onAdd,
         onSend = { shortcut ->
             if (shortcut.name.isNotEmpty()) {
-                Toast.makeText(game, shortcut.name, Toast.LENGTH_SHORT).show()
+                SingleToast.show(game, shortcut.name)
             }
             actions.sendShortcut(shortcut.keys)
         },
@@ -533,7 +533,7 @@ private fun AxiKeyCell(
 }
 
 private fun toast(context: Context, @StringRes resId: Int) {
-    Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
+    SingleToast.show(context, resId)
 }
 
 private fun axiKeyOptions(group: AxiKeyGroup): List<AxiKeyOption> = when (group) {
