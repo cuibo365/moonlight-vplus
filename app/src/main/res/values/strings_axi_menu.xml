@@ -121,6 +121,23 @@
     <!-- Audio rumble sub-page (Axi dialog_game_menu_audio_haptics layout, vplus settings items) -->
     <string name="axi_audio_rumble_group">Features</string>
     <string name="axi_audio_rumble_saved_note">The switches below are saved to the config file</string>
+
+    <!-- Function (GameFunctionFragment) sub-page -->
+    <string name="axi_function_sign_out">Sign out</string>
+    <string name="axi_function_shutdown">Shut down</string>
+    <string name="axi_function_sleep">Sleep</string>
+    <string name="axi_function_reboot">Restart</string>
+    <string name="axi_function_task_manager">Task Manager</string>
+    <string name="axi_function_clipboard_type_text">Send as keys</string>
+    <string name="axi_function_clipboard_history">PC clipboard history</string>
+    <string name="axi_function_win_settings">Win settings</string>
+    <string name="axi_function_my_computer">My computer</string>
+    <string name="axi_function_mobility_center">Mobility Center</string>
+    <string name="axi_function_display_mode">Display mode</string>
+    <string name="axi_function_hdr_toggle">HDR toggle</string>
+    <string name="axi_function_clipboard_empty">No text on the phone clipboard</string>
+    <string name="axi_function_clipboard_sent">Clipboard text sent</string>
+    <string name="axi_function_send_failed">Send failed</string>
     <string name="axi_audio_rumble_beta">Audio rumble (Beta)</string>
     <string name="axi_audio_rumble_beta_desc">Turns streamed audio into haptic feedback; best for explosions, impacts and low frequencies</string>
     <string name="axi_audio_rumble_on">On</string>
@@ -158,4 +175,33 @@
     <string name="axi_perf_lite_loss">Loss: %1$s</string>
     <string name="axi_perf_lite_fps">FPS: %1$s</string>
     <string name="axi_perf_latency_value">%1$d ms / jitter %2$d ms</string>
+
+    <!-- File transfer sub-page -->
+    <string name="axi_file_receive_group">Receive</string>
+    <string name="axi_file_receive_empty">No incoming files from the host</string>
+    <string name="axi_file_offer_files">%1$d file(s)</string>
+    <string name="axi_file_offer_mixed">%1$d file(s), %2$d folder(s)</string>
+    <string name="axi_file_download">Download</string>
+    <string name="axi_file_dismiss">Dismiss</string>
+    <string name="axi_file_send_group">Send</string>
+    <string name="axi_file_send_hint">Picked files are offered to the host clipboard; paste them on the host to save</string>
+    <string name="axi_file_pick">Pick files</string>
+    <string name="axi_file_paste_command">Send paste command</string>
+    <string name="axi_file_send_failed">Send failed</string>
+    <string name="axi_file_too_many">Too many files in one offer</string>
+    <string name="axi_file_offer_too_large">Offer too large to send</string>
+    <string name="axi_file_history_group">Transfers</string>
+    <string name="axi_file_clear">Clear</string>
+    <string name="axi_file_history_empty">No transfer history</string>
+    <string name="axi_file_retry">Retry</string>
+    <string name="axi_file_cancel">Cancel</string>
+    <string name="axi_file_open">Open</string>
+    <string name="axi_file_open_failed">Cannot open this file</string>
+    <string name="axi_file_saved_to">Saved to: %1$s</string>
+    <string name="axi_file_state_pending">Pending</string>
+    <string name="axi_file_state_active">Transferring</string>
+    <string name="axi_file_state_completed">Completed</string>
+    <string name="axi_file_state_failed">Failed</string>
+    <string name="axi_file_state_cancelled">Cancelled</string>
+    <string name="axi_file_state_offered">Waiting for host paste</string>
 </resources>

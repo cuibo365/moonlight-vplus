@@ -73,6 +73,14 @@ class ClipboardSyncManager(
 
     private var blobExecutor: ExecutorService? = null
 
+    /** Focus-regain retry schedule (ms): races the session reconnect after resume. */
+    private val focusRetryDelaysMs = longArrayOf(1_500L, 4_000L)
+
+    @Volatile private var running = false
+
+    /** File transfer (Axi) consumes kind 4/5 frames on the same channel. */
+    var fileTransferDelegate: FileTransferDelegate? = null
+
     private val primaryClipListener = ClipboardManager.OnPrimaryClipChangedListener {
         try {
             handleLocalClipChanged()
@@ -82,7 +90,9 @@ class ClipboardSyncManager(
     }
 
     fun start() {
-        if (!syncText && !syncImage) return
+        // File transfer (kind 4/5) rides this channel even when text/image sync
+        // is off, so the listener registration is not gated by the sync prefs;
+        // the text/image paths below self-guard on the flags.
         if (blobExecutor == null && nvHttpProvider != null) {
             blobExecutor = Executors.newSingleThreadExecutor { r ->
                 Thread(r, "ClipboardBlobIO").apply { isDaemon = true }
@@ -90,9 +100,24 @@ class ClipboardSyncManager(
         }
         MoonBridge.setClipboardListener(this)
         clipboard.addPrimaryClipChangedListener(primaryClipListener)
+        running = true
+    }
+
+    /**
+     * Re-register the native clipboard listener. NvConnection.stop()/failure paths
+     * call MoonBridge.cleanupBridge() which nulls the process-wide listener; a
+     * resumed session reuses this manager (Game.startClipboardSyncIfEnabled
+     * early-returns) so the listener must be re-attached or all inbound frames
+     * are silently dropped in MoonBridge.bridgeClClipboardData.
+     */
+    fun reattachListener() {
+        if (!running) return
+        MoonBridge.setClipboardListener(this)
     }
 
     fun stop() {
+        running = false
+        mainHandler.removeCallbacksAndMessages(null)
         clipboard.removePrimaryClipChangedListener(primaryClipListener)
         MoonBridge.setClipboardListener(null)
         synchronized(recentSentTokens) { recentSentTokens.clear() }
@@ -111,10 +136,26 @@ class ClipboardSyncManager(
      */
     fun onFocusGained() {
         if (!syncText && !syncImage) return
+        // The first poll usually races the session reconnect (focus returns
+        // before ControlStream is re-established), so schedule delayed retries:
+        // once the connection is back the same clip goes out; after a
+        // successful send the fingerprint dedup makes later retries no-ops.
         try {
             handleLocalClipChanged()
         } catch (t: Throwable) {
             LimeLog.warning("Clipboard focus poll failed: ${t.message}")
+        }
+        for (delayMs in focusRetryDelaysMs) {
+            mainHandler.postDelayed({ retryFocusPoll() }, delayMs)
+        }
+    }
+
+    private fun retryFocusPoll() {
+        if (!running) return
+        try {
+            handleLocalClipChanged()
+        } catch (t: Throwable) {
+            LimeLog.warning("Clipboard focus retry failed: ${t.message}")
         }
     }
 
@@ -196,12 +237,18 @@ class ClipboardSyncManager(
     private fun sendPayloadOrBlob(kind: Byte, mime: String, bytes: ByteArray, displayName: String) {
         if (bytes.isEmpty()) return
         // Suppress duplicates: focus-regain polling will re-read the same
-        // clip on every focus event. We only care about new content.
+        // clip on every focus event. We only care about new content. The
+        // fingerprint is only remembered AFTER a successful send, so a failed
+        // attempt (e.g. the focus-regain poll racing the session reconnect)
+        // leaves the clip pending and later polls retry it.
         val fp = fingerprint(kind, bytes)
         if (fp == lastDispatchedFingerprint) return
-        lastDispatchedFingerprint = fp
         if (bytes.size <= MAX_PAYLOAD_BYTES) {
-            sendInlinePayload(kind, bytes)
+            if (sendInlinePayload(kind, bytes)) {
+                lastDispatchedFingerprint = fp
+            } else {
+                LimeLog.warning("Clipboard $displayName inline send failed (session down?), will retry on next poll")
+            }
             return
         }
         if (bytes.size > BLOB_MAX_BYTES) {
@@ -229,14 +276,16 @@ class ClipboardSyncManager(
                     LimeLog.warning("Clipboard REF payload size=${refPayload.size} exceeds inline cap, dropping")
                     return@execute
                 }
-                sendInlinePayload(MoonBridge.LI_CLIPBOARD_KIND_REF, refPayload)
+                if (sendInlinePayload(MoonBridge.LI_CLIPBOARD_KIND_REF, refPayload)) {
+                    lastDispatchedFingerprint = fp
+                }
             } catch (t: Throwable) {
                 LimeLog.warning("Clipboard $displayName blob upload failed: ${t.message}")
             }
         }
     }
 
-    private fun sendInlinePayload(kind: Byte, bytes: ByteArray) {
+    private fun sendInlinePayload(kind: Byte, bytes: ByteArray): Boolean {
         val token = Random.nextInt()
         synchronized(recentSentTokens) {
             val now = System.currentTimeMillis()
@@ -251,7 +300,9 @@ class ClipboardSyncManager(
         val rc = MoonBridge.sendClipboardData(kind, token, bytes)
         if (rc != 0) {
             LimeLog.warning("sendClipboardData kind=$kind size=${bytes.size} rc=$rc")
+            return false
         }
+        return true
     }
 
     private fun buildRefPayload(id: String, mime: String, size: Long): ByteArray {
@@ -305,8 +356,24 @@ class ClipboardSyncManager(
             MoonBridge.LI_CLIPBOARD_KIND_TEXT -> if (syncText) applyInboundText(data)
             MoonBridge.LI_CLIPBOARD_KIND_PNG -> if (syncImage) applyInboundPng(data)
             MoonBridge.LI_CLIPBOARD_KIND_REF -> handleInboundRef(data)
+            KIND_FILE_OFFER, KIND_FILE_PULL ->
+                // Axi file transfer (Sunshine /api/v1/file-transfer) rides the same
+                // control channel; payload interpretation is the delegate's job.
+                fileTransferDelegate?.onClipboardFrame(kind, data)
+                    ?: LimeLog.info("Ignoring clipboard kind=$kind (no file transfer delegate)")
             else -> LimeLog.info("Ignoring unknown clipboard kind=$kind")
         }
+    }
+
+    /**
+     * Send a raw clipboard frame (used by the file transfer feature for its
+     * kind-4 offers). Registers the echo token like every other outbound frame.
+     * Returns false when the payload is empty or exceeds the wire cap.
+     */
+    fun sendClipboardFrame(kind: Byte, payload: ByteArray): Boolean {
+        if (payload.isEmpty() || payload.size > MAX_PAYLOAD_BYTES) return false
+        sendInlinePayload(kind, payload)
+        return true
     }
 
     private fun applyInboundText(data: ByteArray) {
@@ -469,6 +536,18 @@ class ClipboardSyncManager(
         private const val MIME_TEXT = "text/plain;charset=utf-8"
         private const val MIME_PNG = "image/png"
         private const val MIME_IMAGE_WILDCARD = "image/*"
+
+        /** Clipboard wire kinds used by Sunshine's file transfer (see foundation-sunshine src/file_transfer). */
+        const val KIND_FILE_OFFER: Byte = 4
+        const val KIND_FILE_PULL: Byte = 5
         private val TEXT_CHARSET_REGEX = Regex(""";\s*charset=([^;\s]+)""")
     }
+}
+
+/**
+ * Consumer of the file-transfer clipboard frames (kinds 4/5). Implemented by
+ * the Axi file transfer controller; [ClipboardSyncManager] only transports.
+ */
+interface FileTransferDelegate {
+    fun onClipboardFrame(kind: Byte, data: ByteArray)
 }

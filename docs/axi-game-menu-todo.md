@@ -25,7 +25,7 @@
 | `app/src/main/java/com/limelight/gamemenu/axi/AxiQuickKeyStore.kt` | 快捷键独立存储：内置默认预设（照 Axi `buildDefaultShortcuts` 的 Windows 11 项 / macOS 14 项，vplus 无宿主平台信息时用非 macOS 列表）+ 独立 SharedPreferences 文件 `quick_axi_keyAssemble`（每项按 `quick_assemble_key_<时间戳>` 存一个 JSON），与 vplus `CustomKeyRepository` 完全隔离 |
 | `app/src/main/java/com/limelight/gamemenu/axi/AxiComboKeySender.kt` | Axi 组合键独立发送器（暂未接入 UI）：键盘组合键（逗号分隔 Android keycode 字串，按下顺序/抬起逆序 + modifier 累积，对齐 `KeyBoardController.sendAssembleKey`）、鼠标键 1/2/3（`sendMouseButtonDown/Up`）、滚轮 4/5（100ms `sendMouseHighResScroll` 连发，`scrollAmount*50`）、锁定模式（`isSwitchMode` 下按一下切换按住/抬起）、`AXIX0`～`AXIX6`（`29,52,37,52,7..13`）在抬起时映射 vplus 动作；`releaseAll()` 收尾；等虚拟键盘页接入 |
 | `app/src/main/java/com/limelight/gamemenu/axi/AxiMenuModels.kt` | `AxiMenuPage` / `AxiMenuAction` 枚举 |
-| `app/src/main/java/com/limelight/gamemenu/axi/AxiGameMenuOverlay.kt` | 悬浮圆钮入口 + 全屏透明 `ComponentDialog`；`AxiMenuHost.show` 供编辑布局退出后重开复刻菜单 |
+| `app/src/main/java/com/limelight/gamemenu/axi/AxiGameMenuOverlay.kt` | 悬浮圆钮入口 + 全屏透明 `ComponentDialog`；`AxiMenuHost.show` 供编辑布局退出后重开复刻菜单；`AxiMenuDialogHost` 为共享对话框状态（FAB、返回键 `GAME_MENU` 入口、外部重开都走它，不会叠开两个对话框） |
 | `app/src/main/java/com/limelight/gamemenu/axi/AxiPerfOverlayController.kt` | 阿西西性能浮层移植（精简单行 / 完整列表两档），独立于 vplus 的 `PerformanceOverlayManager` |
 | `app/src/main/java/com/limelight/Game.kt` | vplus 挂接：`installStartHoldWheelOverlay` 之后、FAB 之前 `installAxiVirtualMouse(this, streamView.parent as FrameLayout)`（全屏透明虚拟鼠标悬浮层，FAB 之下）、`installAxiMenuFab(this, streamView.parent as FrameLayout)`；`AxiPerfOverlayController.install(...)` 创建字段；性能回调里 `axiPerfOverlayController?.update(performanceInfo)`；新增 `toggleAxiPerfOverlay()/toggleAxiPerfOverlayMode()` 两个转发方法；显隐持久化（`virtual_controller_visible`）与 `setOnscreenControllerEnabled()` 即时创建/销毁屏幕虚拟手柄；`setCrownFeatureEnabled` 持久化 `checkbox_show_onscreen_keyboard`；`toggleGamepadMouseMode()`/`isGamepadMouseModeEnabled()`（手柄键鼠全局开关：`inputDeviceContextSnapshot` + `driverControllerContexts` + `onscreenController/enableCrownFeatures` 时的 `defaultContext`，统一 `setMouseEmulation()`，无手柄时 toast `axi_gamepad_mouse_connect_gamepad`，与虚拟鼠标不互斥）；状态读取 `isAxiPerfOverlayVisible()/isVirtualControllerVisible()/isVirtualKeysVisible()/isMicrophoneActive()/isGamepadMouseModeEnabled()`；`toggleVirtualController()` 静默（去掉显隐成功 toast） |
 | `app/src/main/java/com/limelight/binding/input/advance_setting/element/ElementController.kt` | vplus 微改：新增 `areElementsVisible()`（`elementsLayout.visibility == View.VISIBLE`），供虚拟按键按钮读取 Crown 元素显隐状态 |
@@ -52,6 +52,8 @@
 ---
 
 ## 一、一级面板（状态：已落地容器，按钮动作已接）
+
+> **返回键入口（2026-12-17 改，重构版）**：物理返回键 `Game.onBackPressed()` 改调新方法 `Game.showBackKeyMenu()`——尊重 `BackKeyMenuMode` 仲裁，仲裁到 `GAME_MENU` 时弹 **Axi 菜单复刻**（`AxiMenuDialogHost.show`），其余模式（王冠/无菜单）仍走 `showGameMenu(null)` 原路径。`showGameMenuInternal` 未再修改；旧版 GameMenu 保留全部原有入口：悬浮球「open_menu」动作、手柄手势菜单（`showGameMenu`）、Start 滚轮 MENU / USB 快捷键（`showGameMenuFromUsb`）。悬浮球（`FloatBallHandler`）本身不变。
 
 | 按钮 | 阿西西实现 | 当前实现 | 方式 | 状态 |
 |---|---|---|---|---|
@@ -80,7 +82,7 @@
 
 | 按钮 | 阿西西实现 | 当前实现 | 方式 | 状态 |
 |---|---|---|---|---|
-| 操作 | 弹 `GameFunctionFragment`（快捷操作/剪贴板/显示器/电源） | 进入子页 `AxiMenuPage.FUNCTION`（容器占位） | 待定，见第三节 | 🚧 容器已通，内容占位 |
+| 操作 | 弹 `GameFunctionFragment`（快捷操作/剪贴板/显示器/电源） | 子页 `AxiFunctionPage`：电源 4（Win+X + 200ms 后 U+I/U+U/U+S/U+R）、系统 4（任务管理器 Ctrl+Shift+Esc、发送为键盘输入=手机剪贴板经 `conn.sendUtf8Text` 打字、PC剪贴板历史 Win+V、Win系统设置 Win+I）、Windows 4（我的电脑 Win+E、移动中心 Win+X、显示器模式 Win+P、HDR开关 Win+Alt+B），全部走 `StreamActionExecutor.sendKeys` | Axi 布局 + vplus 按键通道 | ✅ 已接 |
 | 键盘 | `dismiss()` + `showKeyboard()` → `ImeKeyboardExtensionController.scheduleKeyboardShow()`（等 host 拿到 window focus 后 postDelayed 80ms 再 `showSoftInput`；IME 仍不可见则每 300ms 重试） | `dismiss()` + `AxiMenuActions.toggleKeyboard()`：**照搬 Axi 的焦点等待+重试**在 Axi 包内自行调 `InputMethodManager`（等 `streamView.hasWindowFocus()`，80ms 轮询最多 15 次；`showSoftInput` 返回 false 300ms 重试，返回 true 但 300ms 后 IME 仍不可见也重试，最多 4 次；IME 已可见时 `hideSoftInputFromWindow` 关闭）。**未直接调** vplus 的 `Game.toggleKeyboard()`：它只 `post` 一次 `showSoftInput`，对话框刚 dismiss 时 streamView 还没拿到窗口焦点会被系统静默拒绝、无重试，导致点了没反应 | 照搬 Axi（焦点/重试逻辑）+ vplus IME 通道（`StreamView.setTextInputEnabled` / `showSoftInput` 与 `Game.toggleKeyboard()` 一致） | ✅ 已接 |
 | 桌面 | `getDesktopShortcutKeys(hostPlatform)` + `sendKeys`（Win+D） | `StreamActionExecutor.sendKeys(VK_LWIN, VK_D)` | vplus 代替（固定 Win 键，未做 HostPlatform 分支） | ✅ 已接 |
 | 全部窗口 | `getAllWindowsShortcutKeys(hostPlatform)` + `sendKeys` | `StreamActionExecutor.sendKeys(VK_LWIN, VK_TAB)` | vplus 代替（同上） | ✅ 已接 |
@@ -101,8 +103,8 @@
 | 虚拟按键（原「虚拟手柄与按键」拆分第 2 页） | 低~中 | **vplus 王冠功能迁移**：`AxiVirtualKeysPage.kt` 把返回菜单「王冠功能」二级菜单（`buildEnabledCrownFunctionOptions`）整批搬到串流内：启用王冠总开关（额外持久化 `checkbox_show_onscreen_keyboard`，原 GameMenu 开关未落盘）、显示/隐藏按键（`toggleVirtualControllerVisibility`，持久化 `crown_elements_visible`，静默无 toast，实时同步主面板 `VKEYS` 高亮）、触控输入（`toggleTouchEnabled`，静默无 toast）、切换配置（关闭 Axi 菜单 + `NO_MENU_LOCKED` + `PageConfigController.open`）、编辑按键布局（`enterEditMode`，退出后经 `AxiMenuHost.show` 重开 Axi 菜单）、按当前画面生成/切回上一套/忘记布局/撤销截图授权（条件显示，复用 `CrownAiLayoutSheet`）、返回键打开王冠（`toggleBackKeyMenuType`）；王冠未启用时除总开关外整页置灰。旧版虚拟键盘编辑器/组合键 4 页签仍未接（见下方清单） | ✅ 已接（虚拟键盘编辑器未接） |
 | 显示 `dialog_game_menu_display` + `display_bitrate/fps/resolution` + `host_displays/host_display_choice` | 高 | **混合**：码率/帧率/分辨率/解码器/HDR 映射到 vplus `BitrateCardController`、`ResolutionSwitchController` 等并在改动后重连；外接显示器用 vplus `TargetDisplayResolver`/主机显示 API（见“显示器”按钮）；Vulkan 光流插帧、立体 3D、渲染模式切换 vplus 底层不支持 → 隐藏或占位 | 🚧 待评估/接入 |
 | 外设 `dialog_game_menu_control`（手写笔、触控板/鼠标方向、手柄开关、DS5 自适应扳机） | 中~高 | **部分 vplus 代替**：手柄/陀螺仪/DS5/USB 自动共享用 vplus 现有偏好；手写笔模式、触控板/鼠标方向旋转、DS5 扳机参数 vplus 无 → 需照搬 Axi 输入层逻辑，且依赖实体外设 | 🚧 待评估 |
-| 文件传输 `dialog_game_menu_file_transfer` + `file_browser` | 最高（新功能） | **照搬 Axi 协议/PC 侧配合**：vplus 无文件传输模块；需先查清 Axi 的文件列表/下载走的是 Sunshine 扩展接口还是自定义通道，再决定是否实现 | 🚧 未开始，建议最后做 |
-| 操作（竖栏入口）`dialog_game_menu_function`（剪贴板/快捷/显示器/电源/系统） | 低~中 | **混合**：剪贴板双向接 vplus `ClipboardSyncManager`（已有服务但菜单无入口）；macOS/系统快捷键（Spotlight/任务管理器/设置/移动中心/HDR 开关）走 `sendKeys`/vplus `sendSuperCmd`；电源（注销/关机/睡眠/重启）走 `sendSuperCmd`（依赖 Sunshine 端 supercmd 配置）；主机显示器切换见“显示器”按钮 | 🚧 待接入 |
+| 文件传输 `dialog_game_menu_file_transfer` + `file_browser` | 最高（新功能） | **v1 已实现（待编译验证）**：复用基地版 Sunshine 协议——控制通道剪贴板帧 kind 4（FILE_OFFER 清单 JSON）+ kind 5（FILE_PULL）+ HTTPS mTLS 47984（`/api/v1/file-transfer/<id>/<index>` 下载、`/api/v1/file-transfer/chunk/<ticket>` 上传）。vplus 侧：`ClipboardSyncManager` 分发 kind 4/5 给 `AxiFileTransferController`（offer 解析校验/下载/上传/历史）、`NvHTTP` 新增 file-transfer HTTP 客户端、Axi 菜单「文件传输」子页（接收/发送/传输记录）。v1 语义 = 剪贴板 offer 双向 + 手动粘贴/粘贴指令按钮；主机需运行基地版 Sunshine 并开启剪贴板同步。file-mapping（目录映射）未采用（只读阶段 + 需独立挂载客户端） | ✅ 已实现（v1） |
+| 操作（竖栏入口）`dialog_game_menu_function`（剪贴板/快捷/显示器/电源/系统） | ~~低~中~~ 已完成 | 快捷操作行（发送到PC剪贴板/从PC复制，依赖主机 `/clipboard` 扩展）、macOS 行（vplus 无法识别主机平台，按未知平台默认只显示 Windows 行）、显示器 1..4 行（用户已弃用，见 HOST_DISPLAYS）**均未迁移**；其余 12 个按钮已接（见第二节） | 混合（见第二节） | ✅ 已接（12/16） |
 
 ### 已接入子页的未实现条目（Axi 有、vplus 暂无能力/未做）
 
@@ -145,7 +147,7 @@
 3. 杂项、操作（大量浅层偏好/快捷键映射）
 4. 虚拟键盘编辑器（原「虚拟手柄与按键」页内容已改为虚拟手柄/虚拟按键两页；虚拟键盘编辑与“组合键对话框 4 页签 + `AxiComboKeySender` 接入”仍待做，清单见上）
 5. 显示、外设（涉及渲染/输入管线与实体外设）
-6. 文件传输（新模块，需 PC 侧配合）
+6. ~~文件传输~~（v1 已实现，见第一节表格；待编译验证与真机联调）
 
 ## 四、构建与验证记录
 

@@ -121,6 +121,23 @@
     <!-- 音频震动子页（Axi dialog_game_menu_audio_haptics 布局，选项取 vplus 设置「声音转震动」） -->
     <string name="axi_audio_rumble_group">功能</string>
     <string name="axi_audio_rumble_saved_note">以下选项开关会保存到配置文件</string>
+
+    <!-- 操作（GameFunctionFragment）子页 -->
+    <string name="axi_function_sign_out">注销</string>
+    <string name="axi_function_shutdown">关机</string>
+    <string name="axi_function_sleep">睡眠</string>
+    <string name="axi_function_reboot">重启</string>
+    <string name="axi_function_task_manager">任务管理器</string>
+    <string name="axi_function_clipboard_type_text">发送为键盘输入</string>
+    <string name="axi_function_clipboard_history">PC剪贴板历史</string>
+    <string name="axi_function_win_settings">Win系统设置</string>
+    <string name="axi_function_my_computer">我的电脑</string>
+    <string name="axi_function_mobility_center">移动中心</string>
+    <string name="axi_function_display_mode">显示器模式</string>
+    <string name="axi_function_hdr_toggle">HDR开关</string>
+    <string name="axi_function_clipboard_empty">手机剪贴板没有可发送的文本</string>
+    <string name="axi_function_clipboard_sent">已发送剪贴板文本</string>
+    <string name="axi_function_send_failed">发送失败</string>
     <string name="axi_audio_rumble_beta">音频震动（Beta）</string>
     <string name="axi_audio_rumble_beta_desc">把串流音频转换成震动反馈，更适合爆炸、撞击、低频场景</string>
     <string name="axi_audio_rumble_on">开启</string>
@@ -158,4 +175,33 @@
     <string name="axi_perf_lite_loss">丢包率：%1$s</string>
     <string name="axi_perf_lite_fps">FPS：%1$s</string>
     <string name="axi_perf_latency_value">%1$d ms / 抖动 %2$d ms</string>
+
+    <!-- 文件传输子页 -->
+    <string name="axi_file_receive_group">接收</string>
+    <string name="axi_file_receive_empty">暂无来自主机的文件</string>
+    <string name="axi_file_offer_files">%1$d 个文件</string>
+    <string name="axi_file_offer_mixed">%1$d 个文件、%2$d 个文件夹</string>
+    <string name="axi_file_download">下载</string>
+    <string name="axi_file_dismiss">忽略</string>
+    <string name="axi_file_send_group">发送</string>
+    <string name="axi_file_send_hint">选择的文件会以清单形式发送到主机剪贴板，在主机端粘贴即可保存</string>
+    <string name="axi_file_pick">选择文件</string>
+    <string name="axi_file_paste_command">发送粘贴指令</string>
+    <string name="axi_file_send_failed">发送失败</string>
+    <string name="axi_file_too_many">单次文件数量超出限制</string>
+    <string name="axi_file_offer_too_large">清单过大，无法发送</string>
+    <string name="axi_file_history_group">传输记录</string>
+    <string name="axi_file_clear">清空</string>
+    <string name="axi_file_history_empty">暂无传输记录</string>
+    <string name="axi_file_retry">重试</string>
+    <string name="axi_file_cancel">取消</string>
+    <string name="axi_file_open">打开</string>
+    <string name="axi_file_open_failed">无法打开该文件</string>
+    <string name="axi_file_saved_to">保存到：%1$s</string>
+    <string name="axi_file_state_pending">等待中</string>
+    <string name="axi_file_state_active">传输中</string>
+    <string name="axi_file_state_completed">已完成</string>
+    <string name="axi_file_state_failed">失败</string>
+    <string name="axi_file_state_cancelled">已取消</string>
+    <string name="axi_file_state_offered">等待主机粘贴</string>
 </resources>

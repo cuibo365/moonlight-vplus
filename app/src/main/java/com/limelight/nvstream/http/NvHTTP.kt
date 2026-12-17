@@ -5,6 +5,7 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
+import java.io.OutputStream
 import java.io.Reader
 import java.io.StringReader
 import java.net.Inet4Address
@@ -1345,6 +1346,102 @@ class NvHTTP(
         return ClipboardBlobUploadResult(id, mime, size)
     }
 
+    // ---------------------------------------------------------------------------
+    // 文件传输（Axi）: Sunshine /api/v1/file-transfer（配对 mTLS，随 clipboard_sync
+    // 开关启闭）。下载 = GET offer 条目（支持 Range 续传）；上传应答 = POST chunk。
+    // 协议见 foundation-sunshine src/file_transfer（offer TTL 1h、块 ≤4MiB、
+    // ticket 一次性 30s 时限）。
+    // ---------------------------------------------------------------------------
+
+    /**
+     * Stream one entry of a file-transfer offer into [destination]. Blocks on
+     * the calling thread. [offset] resumes a partial download via a
+     * "Range: bytes=N-" header (server answers 206, otherwise 200 from zero).
+     * Returns the number of bytes appended (excluding [offset]).
+     */
+    @Throws(IOException::class)
+    fun downloadFileTransferEntry(
+        id: String,
+        index: Int,
+        offset: Long,
+        destination: OutputStream,
+        onBytes: (Long) -> Unit = {},
+    ): Long {
+        val url = getHttpsUrl(true).newBuilder()
+            .addPathSegments("api/v1/file-transfer")
+            .addPathSegment(id)
+            .addPathSegment(index.toString())
+            .build()
+        val request = Request.Builder().url(url).get().apply {
+            if (offset > 0) addHeader("Range", "bytes=$offset-")
+        }.build()
+        fileTransferClient().newCall(request).execute().use { response ->
+            val body = response.body ?: throw IOException("Empty file transfer response")
+            if (response.code != 200 && response.code != 206) {
+                throw fileTransferError(response.code, body.string())
+            }
+            val input = body.byteStream()
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                if (Thread.currentThread().isInterrupted) {
+                    throw IOException("File transfer download interrupted")
+                }
+                val read = input.read(buffer)
+                if (read < 0) break
+                destination.write(buffer, 0, read)
+                total += read
+                onBytes(total)
+            }
+            destination.flush()
+            return total
+        }
+    }
+
+    /**
+     * Answer one host pull request. Either delivers [data] (the bytes from the
+     * requested offset, at most the requested length, fewer only at EOF) or,
+     * when [errorWord] is non-null, an empty body carrying the
+     * "X-File-Transfer-Error" header so the host releases the ticket.
+     * Blocks on the calling thread (must complete inside the 30 s ticket window).
+     */
+    @Throws(IOException::class)
+    fun postFileTransferChunk(ticket: String, data: ByteArray, errorWord: String? = null) {
+        val url = getHttpsUrl(true).newBuilder()
+            .addPathSegments("api/v1/file-transfer/chunk")
+            .addPathSegment(ticket)
+            .build()
+        val body = if (errorWord == null) {
+            data.toRequestBody("application/octet-stream".toMediaTypeOrNull())
+        } else {
+            ByteArray(0).toRequestBody("application/octet-stream".toMediaTypeOrNull())
+        }
+        val request = Request.Builder().url(url).post(body).apply {
+            if (errorWord != null) addHeader("X-File-Transfer-Error", errorWord)
+        }.build()
+        fileTransferClient().newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw fileTransferError(response.code, response.body?.string().orEmpty())
+            }
+        }
+    }
+
+    private fun fileTransferClient(): OkHttpClient =
+        httpClientLongConnectTimeout.newBuilder()
+            .readTimeout(FILE_TRANSFER_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+            .writeTimeout(FILE_TRANSFER_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+            .build()
+
+    private fun fileTransferError(statusCode: Int, body: String): FileTransferException {
+        val word = try {
+            JSONObject(body.trim()).optString("error", "")
+        } catch (_: Exception) {
+            ""
+        }
+        val message = "HTTP $statusCode" + if (word.isNotEmpty()) " $word" else ""
+        return FileTransferException(statusCode, word, message)
+    }
+
     companion object {
         const val DEFAULT_HTTPS_PORT = 47984
         const val DEFAULT_HTTP_PORT = 47989
@@ -1360,6 +1457,9 @@ class NvHTTP(
          * silently dead host eventually surfaces as a retryable IOException.
          */
         private const val CLIPBOARD_BLOB_TIMEOUT_MS = 30_000
+
+        /** Per-request timeout for file-transfer GET/POST calls. */
+        private const val FILE_TRANSFER_TIMEOUT_MS = 30_000
 
         private val verbose = BuildConfig.DEBUG
 
@@ -1651,3 +1751,14 @@ data class ClipboardBlobUploadResult(
     val size: Long,
 )
 
+
+/**
+ * A file-transfer specific failure. [errorWord] carries the host's machine-readable
+ * error ("not_found", "gone", "changed", "no_user", "clipboard_sync_disabled", ...)
+ * when the host answered with {"error": "..."}; [statusCode] is the HTTP status.
+ */
+class FileTransferException(
+    val statusCode: Int,
+    val errorWord: String,
+    message: String,
+) : IOException(message)

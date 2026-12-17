@@ -2,4 +2,6 @@
 <paths>
     <!-- Inbound clipboard images persist in the app cache; we expose only this folder. -->
     <cache-path name="clipboard" path="clipboard/" />
+    <!-- Downloaded file-transfer entries live in external files storage. -->
+    <external-files-path name="file_transfer" path="FileTransfer/" />
 </paths>

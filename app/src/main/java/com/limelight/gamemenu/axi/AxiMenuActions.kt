@@ -1,5 +1,6 @@
 package com.limelight.gamemenu.axi
 
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.os.Handler
@@ -368,6 +369,84 @@ internal class AxiMenuActions(private val game: Game?) {
         )
     }
 
+    // ---- 操作（Axi `GameFunctionFragment`：电源 / 系统 / Windows 快捷键） ----
+
+    /**
+     * Win+X power menu, then 200 ms later the shutdown-menu accelerators
+     * (注销 U+I, 关机 U+U, 睡眠 U+S, 重启 U+R), matching Axi's POWER_DELAY.
+     */
+    fun sendPowerShortcut(vararg accelerators: Short): Boolean {
+        if (!sendKeys(KeyboardTranslator.VK_LWIN.toShort(), 88.toShort())) return false // X
+        handler.postDelayed({ sendKeys(*accelerators) }, POWER_MENU_DELAY_MS)
+        return true
+    }
+
+    /** 任务管理器: Ctrl+Shift+Esc. */
+    fun sendTaskManagerShortcut(): Boolean = sendKeys(
+        KeyboardTranslator.VK_LCONTROL.toShort(),
+        KeyboardTranslator.VK_LSHIFT.toShort(),
+        KeyboardTranslator.VK_ESCAPE.toShort()
+    )
+
+    /** PC剪贴板历史: Win+V. */
+    fun sendClipboardHistoryShortcut(): Boolean = sendKeys(
+        KeyboardTranslator.VK_LWIN.toShort(),
+        KeyboardTranslator.VK_V.toShort()
+    )
+
+    /** Win系统设置: Win+I. */
+    fun sendWindowsSettingsShortcut(): Boolean = sendKeys(
+        KeyboardTranslator.VK_LWIN.toShort(),
+        73.toShort() // I
+    )
+
+    /** 我的电脑: Win+E. */
+    fun sendExplorerShortcut(): Boolean = sendKeys(
+        KeyboardTranslator.VK_LWIN.toShort(),
+        69.toShort() // E
+    )
+
+    /** 移动中心: Win+X. */
+    fun sendMobilityCenterShortcut(): Boolean = sendKeys(
+        KeyboardTranslator.VK_LWIN.toShort(),
+        88.toShort() // X
+    )
+
+    /** 显示器模式: Win+P. */
+    fun sendDisplayModeShortcut(): Boolean = sendKeys(
+        KeyboardTranslator.VK_LWIN.toShort(),
+        80.toShort() // P
+    )
+
+    /** HDR开关: Win+Alt+B (same sequence as vplus' toggle_hdr). */
+    fun sendHdrShortcut(): Boolean = sendKeys(
+        KeyboardTranslator.VK_LWIN.toShort(),
+        KeyboardTranslator.VK_MENU.toShort(),
+        66.toShort() // B
+    )
+
+    /**
+     * 发送为键盘输入: reads the phone clipboard's plain text and types it into the host
+     * through the UTF-8 text channel (Axi clipboard_type_text, "as keyboard input" variant).
+     */
+    fun sendClipboardTextAsKeys(): Boolean {
+        val g = game ?: return false
+        val cm = g.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val text = cm?.primaryClip?.getItemAt(0)?.coerceToText(g)?.toString()?.trim()
+        if (text.isNullOrEmpty()) {
+            SingleToast.show(g, R.string.axi_function_clipboard_empty)
+            return false
+        }
+        val conn = g.conn
+        if (conn == null) {
+            SingleToast.show(g, R.string.axi_function_send_failed)
+            return false
+        }
+        conn.sendUtf8Text(text)
+        SingleToast.show(g, R.string.axi_function_clipboard_sent)
+        return true
+    }
+
     fun notifyUnimplemented() {
         val g = game ?: return
         SingleToast.show(g, R.string.axi_menu_todo_toast)
@@ -391,8 +470,11 @@ internal class AxiMenuActions(private val game: Game?) {
 
         const val MAX_KEYBOARD_SHOW_RETRIES = 4
 
-        /** SharedPreferences key read by PreferenceConfiguration for the Crown feature switch. */
-        const val CROWN_FEATURE_PREF = "checkbox_show_onscreen_keyboard"
+    /** SharedPreferences key read by PreferenceConfiguration for the Crown feature switch. */
+    const val CROWN_FEATURE_PREF = "checkbox_show_onscreen_keyboard"
+
+    /** Axi's delay between the Win+X menu and its shutdown-menu accelerators: 200 ms. */
+    const val POWER_MENU_DELAY_MS = 200L
     }
 }
 

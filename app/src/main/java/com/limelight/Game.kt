@@ -49,6 +49,8 @@ import com.limelight.framegen.FramegenRuntimePlanner
 import com.limelight.gamemenu.GameMenu
 import com.limelight.gamemenu.BitrateCardController
 import com.limelight.gamemenu.axi.AXI_MENU_FAB_ENABLED
+import com.limelight.gamemenu.axi.AxiFileTransferController
+import com.limelight.gamemenu.axi.AxiMenuDialogHost
 import com.limelight.gamemenu.axi.AxiPerfOverlayController
 import com.limelight.gamemenu.axi.installAxiMenuFab
 import com.limelight.gamemenu.axi.installAxiVirtualMouse
@@ -225,6 +227,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     // Sunshine clipboard sync — null until pref toggles enable it.
     private var clipboardSyncManager: ClipboardSyncManager? = null
+    internal var axiFileTransferController: AxiFileTransferController? = null
 
     var displayedFailureDialog = false
     val connected: Boolean
@@ -2253,6 +2256,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         microphoneManager?.stopMicrophoneStream()
         clipboardSyncManager?.stop()
         clipboardSyncManager = null
+        axiFileTransferController?.shutdown()
+        axiFileTransferController = null
         framegenSurfaceGeneration.incrementAndGet()
         framegenSurfaceExecutor.shutdownNow()
     }
@@ -3037,13 +3042,29 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     private fun startClipboardSyncIfEnabled() {
-        if (clipboardSyncManager != null) return
+        if (clipboardSyncManager != null) {
+            // cleanupBridge() nulled the process-wide native listener when the
+            // previous connection stopped; re-attach so resumed sessions receive
+            // inbound frames again.
+            clipboardSyncManager?.reattachListener()
+            return
+        }
         // moonlight-common-c PR #5 does not advertise a feature flag; we rely on the
         // user opting in. If the host doesn't speak 0x5508 the native send returns
         // -2 and inbound packets simply never arrive — no observable harm.
         val wantText = prefConfig.enableClipboardSyncText
         val wantImage = prefConfig.enableClipboardSyncImage
-        if (!wantText && !wantImage) return
+        // Axi file transfer (kind 4/5) shares the same control channel and runs
+        // regardless of the text/image sync preferences.
+        val fileTransfer = AxiFileTransferController(
+            context = applicationContext,
+            nvHttpProvider = { conn?.createNvHttp() },
+            sendFrame = { kind, payload ->
+                clipboardSyncManager?.sendClipboardFrame(kind, payload) ?: false
+            },
+            sendPasteShortcut = { sendAxiPasteShortcut() },
+        )
+        axiFileTransferController = fileTransfer
         val mgr = ClipboardSyncManager(
             context = applicationContext,
             syncText = wantText,
@@ -3053,10 +3074,27 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             // disconnects without us caching a stale instance. conn is set
             // before connectionStarted fires, so this is safe at construction.
             nvHttpProvider = { conn?.createNvHttp() },
-        )
+        ).apply { fileTransferDelegate = fileTransfer }
         runCatching { mgr.start() }
             .onFailure { LimeLog.warning("Clipboard sync start failed: ${it.message}") }
-            .onSuccess { clipboardSyncManager = mgr }
+        clipboardSyncManager = mgr
+    }
+
+    /** 「发送粘贴指令」: Ctrl+V on the host so an offered file gets pasted. */
+    fun sendAxiPasteShortcut(): Boolean {
+        val conn = conn ?: return false
+        return try {
+            StreamActionExecutor(this, { conn }, Handler(Looper.getMainLooper()))
+                .sendKeys(
+                    shortArrayOf(
+                        KeyboardTranslator.VK_LCONTROL.toShort(),
+                        KeyboardTranslator.VK_V.toShort(),
+                    )
+                )
+        } catch (t: Throwable) {
+            LimeLog.warning("Axi paste shortcut failed: ${t.message}")
+            false
+        }
     }
 
     /** 启动智能码率（如设置已开启）。在连接建立后调用。*/
@@ -4331,7 +4369,23 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     @SuppressLint("MissingSuperCall")
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        showGameMenu(null)
+        showBackKeyMenu()
+    }
+
+    /**
+     * Physical back-key menu entry. Respects vplus' [BackKeyMenuMode] arbitration, but the
+     * GAME_MENU branch opens the Axi menu replica instead of the legacy GameMenu. The legacy
+     * menu keeps its own entries: showGameMenu() (float-ball "open_menu" action, controller
+     * gesture menu) and showGameMenuFromUsb() (Start wheel MENU / USB shortcut).
+     */
+    fun showBackKeyMenu(): Boolean {
+        return when (crownSessionController.backKeyMenuMode) {
+            BackKeyMenuMode.GAME_MENU -> {
+                AxiMenuDialogHost.show(this)
+                true
+            }
+            else -> showGameMenu(null)
+        }
     }
 
     /**

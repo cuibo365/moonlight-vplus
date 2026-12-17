@@ -47,16 +47,29 @@ import com.limelight.R
 import kotlin.math.roundToInt
 
 /**
- * Floating entry for the legacy (Axi) menu replica.
- *
- * Set to false (or drop the [installAxiMenuFab] call in Game) once the menu is wired to the
- * real back-button entry.
+ * Floating entry for the legacy (Axi) menu replica. The back-key GAME_MENU entry in Game
+ * opens the same dialog via [AxiMenuDialogHost], so this FAB and the back key share one dialog.
  */
 internal const val AXI_MENU_FAB_ENABLED = true
 
 /** Lets other Axi pages (e.g. exit-edit-mode callback) reopen the replica menu from its host. */
 internal object AxiMenuHost {
     var show: (() -> Unit)? = null
+}
+
+/**
+ * Shared state for the Axi menu dialog: the FAB, the back-key GAME_MENU entry and external
+ * reopeners (AxiMenuHost) all go through [show], which never stacks a second dialog.
+ */
+internal object AxiMenuDialogHost {
+    var open = false
+        private set
+
+    fun show(activity: Activity) {
+        if (open) return
+        open = true
+        showAxiGameMenuDialog(activity) { open = false }
+    }
 }
 
 private const val FAB_PREFS = "axi_menu_fab"
@@ -99,18 +112,11 @@ private fun AxiMenuFabHost(activity: Activity) {
         context.getSharedPreferences(FAB_PREFS, Context.MODE_PRIVATE)
     }
     val density = LocalDensity.current
-    var menuOpen by remember { mutableStateOf(false) }
 
     DisposableEffect(activity) {
-        val opener: () -> Unit = {
-            if (!menuOpen) {
-                menuOpen = true
-                showAxiGameMenuDialog(activity) { menuOpen = false }
-            }
-        }
-        AxiMenuHost.show = opener
+        AxiMenuHost.show = { AxiMenuDialogHost.show(activity) }
         onDispose {
-            if (AxiMenuHost.show === opener) AxiMenuHost.show = null
+            if (AxiMenuHost.show != null) AxiMenuHost.show = null
         }
     }
 
@@ -142,7 +148,7 @@ private fun AxiMenuFabHost(activity: Activity) {
                 .size(FabSize)
                 .clip(CircleShape)
                 .background(Color(0x99000000))
-                .pointerInput(widthPx, heightPx, fabPx, marginPx, menuOpen) {
+                .pointerInput(widthPx, heightPx, fabPx, marginPx) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var dragging = false
@@ -180,9 +186,8 @@ private fun AxiMenuFabHost(activity: Activity) {
                                 .putFloat(PREF_X, if (maxX > 0f) (snapX / maxX).coerceIn(0f, 1f) else 0f)
                                 .putFloat(PREF_Y, if (maxY > 0f) (snapY / maxY).coerceIn(0f, 1f) else 0.5f)
                                 .apply()
-                        } else if (!menuOpen) {
-                            menuOpen = true
-                            showAxiGameMenuDialog(activity) { menuOpen = false }
+                        } else {
+                            AxiMenuDialogHost.show(activity)
                         }
                     }
                 },

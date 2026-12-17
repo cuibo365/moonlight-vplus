@@ -81,10 +81,8 @@ private const val DisabledContentAlpha = 0.35f
 // "虚拟鼠标", "手柄键鼠" and "音频震动" are wired up and removed from this set. Remove an action
 // from this set to re-enable its button.
 private val DisabledActions = setOf(
-    AxiMenuAction.SIDEBAR_ACTION,
     AxiMenuAction.DISPLAY_GROUP,
     AxiMenuAction.PERIPHERALS,
-    AxiMenuAction.FILE_TRANSFER,
     AxiMenuAction.MISC
 )
 
@@ -242,11 +240,21 @@ internal fun AxiGameMenuScreen(game: Game?, onDismissRequest: () -> Unit) {
                         onBack = { navigator.pop() },
                         modifier = Modifier.weight(1f)
                     )
+                    AxiMenuPage.FUNCTION -> AxiFunctionPage(
+                        actions = actions,
+                        onBack = { navigator.pop() },
+                        modifier = Modifier.weight(1f)
+                    )
                     AxiMenuPage.VIRTUAL_KEYS -> AxiVirtualKeysPage(
                         game = game,
                         actions = actions,
                         onBack = { navigator.pop() },
                         onDismissMenu = onDismissRequest,
+                        modifier = Modifier.weight(1f)
+                    )
+                    AxiMenuPage.FILE_TRANSFER -> AxiFileTransferPage(
+                        game = game,
+                        onBack = { navigator.pop() },
                         modifier = Modifier.weight(1f)
                     )
                     else -> AxiSubPage(
