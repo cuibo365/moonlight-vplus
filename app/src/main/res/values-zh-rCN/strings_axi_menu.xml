@@ -118,6 +118,17 @@
     <string name="axi_touch_sens_distance">距离：%1$d</string>
     <string name="axi_touch_sens_wheel_speed">滚轮速度：%1$d</string>
 
+    <!-- 音频震动子页（Axi dialog_game_menu_audio_haptics 布局，选项取 vplus 设置「声音转震动」） -->
+    <string name="axi_audio_rumble_group">功能</string>
+    <string name="axi_audio_rumble_saved_note">以下选项开关会保存到配置文件</string>
+    <string name="axi_audio_rumble_beta">音频震动（Beta）</string>
+    <string name="axi_audio_rumble_beta_desc">把串流音频转换成震动反馈，更适合爆炸、撞击、低频场景</string>
+    <string name="axi_audio_rumble_on">开启</string>
+    <string name="axi_audio_rumble_off">关闭</string>
+    <string name="axi_audio_rumble_output">音频震动输出目标</string>
+    <string name="axi_audio_rumble_strength">音频震动强度：%1$d%%</string>
+    <string name="axi_audio_rumble_scene">场景模式</string>
+
     <!-- 虚拟手柄子页 -->
     <string name="axi_vgamepad_enable">启用虚拟手柄</string>
     <string name="axi_vgamepad_enable_summary">虚拟手柄总开关，关闭后下方选项全部禁用</string>

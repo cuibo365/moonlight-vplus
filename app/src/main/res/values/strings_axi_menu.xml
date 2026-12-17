@@ -118,6 +118,17 @@
     <string name="axi_touch_sens_distance">Distance: %1$d</string>
     <string name="axi_touch_sens_wheel_speed">Wheel speed: %1$d</string>
 
+    <!-- Audio rumble sub-page (Axi dialog_game_menu_audio_haptics layout, vplus settings items) -->
+    <string name="axi_audio_rumble_group">Features</string>
+    <string name="axi_audio_rumble_saved_note">The switches below are saved to the config file</string>
+    <string name="axi_audio_rumble_beta">Audio rumble (Beta)</string>
+    <string name="axi_audio_rumble_beta_desc">Turns streamed audio into haptic feedback; best for explosions, impacts and low frequencies</string>
+    <string name="axi_audio_rumble_on">On</string>
+    <string name="axi_audio_rumble_off">Off</string>
+    <string name="axi_audio_rumble_output">Audio rumble output</string>
+    <string name="axi_audio_rumble_strength">Audio rumble strength: %1$d%%</string>
+    <string name="axi_audio_rumble_scene">Scene mode</string>
+
     <!-- Virtual gamepad sub-page -->
     <string name="axi_vgamepad_enable">Enable virtual gamepad</string>
     <string name="axi_vgamepad_enable_summary">Master switch for the virtual gamepad; turning it off disables the options below</string>

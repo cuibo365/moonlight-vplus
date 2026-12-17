@@ -78,14 +78,13 @@ private const val DisabledContentAlpha = 0.35f
 // Buttons whose backing feature is not wired up yet: the toast placeholder plus every
 // entry that opens the empty sub-page shell (sidebar "操作" and the remaining feature pages).
 // "鼠标与触控", "快捷键", "触控灵敏度", "虚拟手柄", "虚拟按键", "旋转屏幕", "显示器",
-// "虚拟鼠标" and "手柄键鼠" are wired up and removed from this set. Remove an action from this
-// set to re-enable its button.
+// "虚拟鼠标", "手柄键鼠" and "音频震动" are wired up and removed from this set. Remove an action
+// from this set to re-enable its button.
 private val DisabledActions = setOf(
     AxiMenuAction.SIDEBAR_ACTION,
     AxiMenuAction.DISPLAY_GROUP,
     AxiMenuAction.PERIPHERALS,
     AxiMenuAction.FILE_TRANSFER,
-    AxiMenuAction.AUDIO_RUMBLE,
     AxiMenuAction.MISC
 )
 
@@ -224,6 +223,11 @@ internal fun AxiGameMenuScreen(game: Game?, onDismissRequest: () -> Unit) {
                         onAdd = { quickEditorOpen = true }
                     )
                     AxiMenuPage.TOUCH_SENSITIVITY -> AxiTouchSensitivityPage(
+                        game = game,
+                        onBack = { navigator.pop() },
+                        modifier = Modifier.weight(1f)
+                    )
+                    AxiMenuPage.AUDIO_HAPTICS -> AxiAudioHapticsPage(
                         game = game,
                         onBack = { navigator.pop() },
                         modifier = Modifier.weight(1f)
