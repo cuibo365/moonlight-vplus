@@ -30,6 +30,20 @@
     <string name="axi_menu_mic">Microphone</string>
     <string name="axi_menu_virtual_mouse">Virtual mouse</string>
     <string name="axi_menu_gamepad_mouse">Pad mouse/keys</string>
+    <string name="axi_gamepad_mouse_enabled">Pad mouse/keys enabled</string>
+    <string name="axi_gamepad_mouse_disabled">Pad mouse/keys disabled</string>
+    <string name="axi_gamepad_mouse_connect_gamepad">Connect a gamepad first</string>
+
+    <!-- Floating virtual mouse (Axi replica, UU-inspired panel) -->
+    <string name="axi_vmouse_left">Left button</string>
+    <string name="axi_vmouse_right">Right button</string>
+    <string name="axi_vmouse_middle">Middle button</string>
+    <string name="axi_vmouse_wheel">Scroll wheel: touch the upper half to scroll up, lower half to scroll down</string>
+    <string name="axi_vmouse_pad">Press and drag to move the pointer</string>
+    <string name="axi_vmouse_compact">Virtual mouse; tap to expand, drag to move</string>
+    <string name="axi_vmouse_close">Close virtual mouse</string>
+    <string name="axi_vmouse_handle">Drag to move virtual mouse</string>
+    <string name="axi_vmouse_blocked_zoom">Turn off screen pan/zoom before enabling virtual mouse</string>
 
     <!-- Host display sub-page -->
     <string name="axi_display_item">Display %1$d</string>

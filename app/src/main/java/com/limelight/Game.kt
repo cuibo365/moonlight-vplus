@@ -15,6 +15,7 @@ import com.limelight.binding.audio.AudioVibrationService
 import com.limelight.binding.audio.MicrophoneButtonPositionController
 import com.limelight.binding.audio.MicrophoneManager
 import com.limelight.binding.input.ControllerHandler
+import com.limelight.binding.input.GenericControllerContext
 import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.KeyboardTranslator
 import com.limelight.binding.input.GyroAssistantMode
@@ -50,6 +51,7 @@ import com.limelight.gamemenu.BitrateCardController
 import com.limelight.gamemenu.axi.AXI_MENU_FAB_ENABLED
 import com.limelight.gamemenu.axi.AxiPerfOverlayController
 import com.limelight.gamemenu.axi.installAxiMenuFab
+import com.limelight.gamemenu.axi.installAxiVirtualMouse
 import com.limelight.binding.video.MediaCodecHelper
 import com.limelight.binding.video.PerfOverlayListener
 import com.limelight.binding.video.PerformanceInfo
@@ -530,6 +532,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         streamView.setOnKeyListener(this)
         streamView.setInputCallbacks(this)
         installStartHoldWheelOverlay(streamView.parent as FrameLayout)
+        installAxiVirtualMouse(this, streamView.parent as FrameLayout, streamView) { dx, dy ->
+            if (::panZoomHandler.isInitialized) panZoomHandler.setExternalOffset(dx, dy)
+        }
         if (AXI_MENU_FAB_ENABLED) {
             installAxiMenuFab(this, streamView.parent as FrameLayout)
         }
@@ -4492,6 +4497,48 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 ?: Toast.makeText(this, getString(R.string.toast_enable_mic_redirect), Toast.LENGTH_SHORT).show()
         } else {
             toggleMicrophoneButton()
+        }
+    }
+
+    // ---- 手柄键鼠（Axi Game.toggleGamepadMouseMode 复刻；与虚拟鼠标面板互不排斥） ----
+
+    /** Controller contexts that take part in the Axi-style single gamepad-mouse switch. */
+    private fun gamepadMouseContexts(): List<GenericControllerContext> {
+        if (!::controllerHandler.isInitialized) return emptyList()
+        val handler = controllerHandler
+        val contexts = ArrayList<GenericControllerContext>()
+        contexts.addAll(handler.inputDeviceContextSnapshot)
+        contexts.addAll(handler.driverControllerContexts.values)
+        // The on-screen / Crown virtual controller writes its sticks into defaultContext (slot 0).
+        if (prefConfig.onscreenController || prefConfig.enableCrownFeatures) {
+            contexts.add(handler.defaultContext)
+        }
+        return contexts
+    }
+
+    /** Whether any controller context currently has gamepad mouse emulation enabled. */
+    fun isGamepadMouseModeEnabled(): Boolean =
+        ::controllerHandler.isInitialized && gamepadMouseContexts().any { it.mouseEmulationActive }
+
+    /**
+     * Axi's `Game.toggleGamepadMouseMode`: one switch for every connected pad. Refuses to turn on
+     * when no controller is available (Axi `hasConnectedGamepadForMouseEmulation`), always allows
+     * off. Independent of the virtual mouse panel - Axi does not couple the two.
+     */
+    fun toggleGamepadMouseMode() {
+        if (!::controllerHandler.isInitialized) return
+        val contexts = gamepadMouseContexts()
+        val enable = !contexts.any { it.mouseEmulationActive }
+        if (enable) {
+            if (contexts.isEmpty() || !controllerHandler.hasAnyController()) {
+                SingleToast.show(this, R.string.axi_gamepad_mouse_connect_gamepad)
+                return
+            }
+            contexts.forEach { it.setMouseEmulation(true) }
+            SingleToast.show(this, R.string.axi_gamepad_mouse_enabled)
+        } else {
+            contexts.forEach { it.setMouseEmulation(false) }
+            SingleToast.show(this, R.string.axi_gamepad_mouse_disabled)
         }
     }
 

@@ -75,13 +75,12 @@ private val DisabledButtonColor = Color(0x1FD5D5D5)
 private val DisabledButtonTextColor = Color(0x59FFFFFF)
 private const val DisabledContentAlpha = 0.35f
 
-// Buttons whose backing feature is not wired up yet: the three toast placeholders plus every
+// Buttons whose backing feature is not wired up yet: the toast placeholder plus every
 // entry that opens the empty sub-page shell (sidebar "操作" and the remaining feature pages).
-// "鼠标与触控", "快捷键", "触控灵敏度", "虚拟手柄", "虚拟按键", "旋转屏幕" and "显示器"
-// are wired up and removed from this set. Remove an action from this set to re-enable its button.
+// "鼠标与触控", "快捷键", "触控灵敏度", "虚拟手柄", "虚拟按键", "旋转屏幕", "显示器",
+// "虚拟鼠标" and "手柄键鼠" are wired up and removed from this set. Remove an action from this
+// set to re-enable its button.
 private val DisabledActions = setOf(
-    AxiMenuAction.VIRTUAL_MOUSE,
-    AxiMenuAction.GAMEPAD_MOUSE,
     AxiMenuAction.SIDEBAR_ACTION,
     AxiMenuAction.DISPLAY_GROUP,
     AxiMenuAction.PERIPHERALS,
@@ -307,8 +306,8 @@ private fun dispatchAxiMenuAction(
         AxiMenuAction.SCREEN_ZOOM -> actions.toggleScreenZoom()
         AxiMenuAction.DISPLAY -> navigator.push(AxiMenuPage.HOST_DISPLAYS)
         AxiMenuAction.MIC -> actions.toggleMic()
-        AxiMenuAction.VIRTUAL_MOUSE -> actions.notifyUnimplemented()
-        AxiMenuAction.GAMEPAD_MOUSE -> actions.notifyUnimplemented()
+        AxiMenuAction.VIRTUAL_MOUSE -> actions.toggleVirtualMouse()
+        AxiMenuAction.GAMEPAD_MOUSE -> actions.toggleGamepadMouseMode()
         AxiMenuAction.SIDEBAR_ACTION -> navigator.push(AxiMenuPage.FUNCTION)
         AxiMenuAction.SIDEBAR_KEYBOARD -> {
             dismiss()
@@ -349,6 +348,8 @@ private fun activeAxiActions(game: Game?): Set<AxiMenuAction> {
         if (game.isVirtualKeysVisible()) add(AxiMenuAction.VKEYS)
         if (game.getisTouchOverrideEnabled()) add(AxiMenuAction.SCREEN_ZOOM)
         if (game.isMicrophoneActive()) add(AxiMenuAction.MIC)
+        if (AxiVirtualMouseHost.visible) add(AxiMenuAction.VIRTUAL_MOUSE)
+        if (game.isGamepadMouseModeEnabled()) add(AxiMenuAction.GAMEPAD_MOUSE)
     }
 }
 

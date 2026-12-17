@@ -27,6 +27,8 @@ class PanZoomHandler(
     private var childWidth = 0f
     private var childHeight = 0f
     private var imeOffsetY = 0f
+    private var externalOffsetX = 0f
+    private var externalOffsetY = 0f
     private var userTransformActive = false
     var onUserTransform: (() -> Unit)? = null
 
@@ -80,13 +82,23 @@ class PanZoomHandler(
     private fun applyTransform() {
         streamView.scaleX = scaleFactor
         streamView.scaleY = scaleFactor
-        streamView.x = childX
-        streamView.y = childY + imeOffsetY
+        streamView.x = childX + externalOffsetX
+        streamView.y = childY + imeOffsetY + externalOffsetY
 
         cursorOverlay.scaleX = scaleFactor
         cursorOverlay.scaleY = scaleFactor
-        cursorOverlay.x = childX
-        cursorOverlay.y = childY + imeOffsetY
+        cursorOverlay.x = childX + externalOffsetX
+        cursorOverlay.y = childY + imeOffsetY + externalOffsetY
+    }
+
+    /** Extra pan applied to the video (and cursor overlay) by the virtual mouse near the
+     *  screen edges so the panel stays visible while the pointer reaches host edges.
+     *  Does not change the user zoom/pan base transform. */
+    fun setExternalOffset(offsetX: Float, offsetY: Float) {
+        if (externalOffsetX == offsetX && externalOffsetY == offsetY) return
+        externalOffsetX = offsetX
+        externalOffsetY = offsetY
+        if (childWidth > 0f && childHeight > 0f && parent != null) applyTransform()
     }
 
     fun setImeOffsetY(offsetY: Float) {

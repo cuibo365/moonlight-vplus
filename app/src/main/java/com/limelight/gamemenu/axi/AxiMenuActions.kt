@@ -68,6 +68,21 @@ internal class AxiMenuActions(private val game: Game?) {
         game?.toggleVirtualController()
     }
 
+    /** "手柄键鼠": Axi-style single switch for all connected controllers (Game.toggleGamepadMouseMode). */
+    fun toggleGamepadMouseMode() {
+        game?.toggleGamepadMouseMode()
+    }
+
+    /** "虚拟鼠标": toggle the floating virtual mouse panel (blocked while pan/zoom is on, like Axi). */
+    fun toggleVirtualMouse() {
+        val g = game ?: return
+        if (!AxiVirtualMouseHost.visible && g.getisTouchOverrideEnabled()) {
+            SingleToast.show(g, R.string.axi_vmouse_blocked_zoom)
+            return
+        }
+        AxiVirtualMouseHost.toggle()
+    }
+
     fun toggleVirtualKeys() {
         val g = game ?: return
         if (!g.isCrownFeatureEnabled || g.controllerManager?.elementController == null) {
